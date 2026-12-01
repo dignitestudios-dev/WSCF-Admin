@@ -80,5 +80,7 @@ export function useListParams({
     getFilter: (key: string) => searchParams.get(key) ?? defaultFilters[key] ?? '',
     /** Changing a filter always returns to page 1; page 7 of the old filter is meaningless. */
     setFilter: (key: string, value: string) => write({ [key]: value, page: null }),
+    /** Several at once — two setFilter calls in a row would overwrite each other. */
+    setFilters: (next: Record<string, string>) => write({ ...next, page: null }),
   };
 }
