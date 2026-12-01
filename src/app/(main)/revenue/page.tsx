@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react';
 import Revenue from './_components/revenue';
+import { RevenueGate } from './_components/revenue-gate';
 
 /**
  * Deliberately not linked from anywhere: it is opened by typing `/revenue`.
@@ -11,8 +12,10 @@ import Revenue from './_components/revenue';
  */
 export default function RevenuePage() {
   return (
-    <Suspense fallback={null}>
-      <Revenue />
-    </Suspense>
+    <RevenueGate>
+      <Suspense fallback={null}>
+        <Revenue />
+      </Suspense>
+    </RevenueGate>
   );
 }

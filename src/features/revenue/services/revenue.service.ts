@@ -71,35 +71,52 @@ export interface RevenueFilters extends RevenueRange {
 const clean = (params: object) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value));
 
+// The key the page password is exchanged for. Held in memory only, so a reload
+// asks for the password again.
+let revenueKey = '';
+let onLocked = () => {};
+
+export const revenueLock = {
+  /** `locked` runs if the server stops accepting the key (it expires). */
+  open: (key: string, locked: () => void) => {
+    revenueKey = key;
+    onLocked = locked;
+  },
+  close: () => {
+    revenueKey = '';
+    onLocked = () => {};
+  },
+};
+
+async function read<Body>(url: string, params: object, responseType?: 'blob') {
+  try {
+    const response = await axiosInstance.get<Body>(url, {
+      params: clean(params),
+      headers: { 'x-revenue-key': revenueKey },
+      responseType,
+    });
+    return response.data;
+  } catch (error) {
+    if ((error as { response?: { status?: number } }).response?.status === 403) onLocked();
+    throw error;
+  }
+}
+
 export const revenueService = {
-  getSummary: async (
-    range: RevenueRange
-  ): Promise<{ data: RevenueSummary }> => {
-    const response = await axiosInstance.get('/revenue/summary', {
-      params: clean(range),
-    });
-    return response.data;
+  unlock: async (password: string): Promise<string> => {
+    const response = await axiosInstance.post('/revenue/unlock', { password });
+    return response.data.data.key;
   },
 
-  getPayments: async (
-    filters: RevenueFilters,
-    page: number,
-    limit: number
-  ): Promise<{
-    data: { payments: RevenuePayment[] };
-    pagination: { totalPages: number; totalItems: number };
-  }> => {
-    const response = await axiosInstance.get('/revenue/payments', {
-      params: clean({ ...filters, page, limit }),
-    });
-    return response.data;
-  },
+  getSummary: (range: RevenueRange) =>
+    read<{ data: RevenueSummary }>('/revenue/summary', range),
 
-  exportPayments: async (filters: RevenueFilters): Promise<Blob> => {
-    const response = await axiosInstance.get('/revenue/export', {
-      params: clean(filters),
-      responseType: 'blob',
-    });
-    return response.data;
-  },
+  getPayments: (filters: RevenueFilters, page: number, limit: number) =>
+    read<{
+      data: { payments: RevenuePayment[] };
+      pagination: { totalPages: number; totalItems: number };
+    }>('/revenue/payments', { ...filters, page, limit }),
+
+  exportPayments: (filters: RevenueFilters) =>
+    read<Blob>('/revenue/export', filters, 'blob'),
 };
