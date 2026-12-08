@@ -17,7 +17,8 @@ import {
   GitMerge,
   CreditCard,
   Clock,
-  Pencil
+  Pencil,
+  Mail
 } from 'lucide-react';
 import Link from 'next/link';
 import { PageTransition } from '@/components/animations/page-transition';
@@ -124,8 +125,24 @@ export default function TournamentDetail() {
             )}
           </div>
 
-          {/* Right Action buttons: Edit & Delete */}
+          {/* Right Action buttons: Email, Edit & Delete */}
           <div className="flex items-center gap-3 shrink-0">
+            {/* Writing to registered families works in any state — a
+                completed tournament may still need a follow-up. */}
+            {totalItems > 0 && (
+            <button
+              onClick={() => router.push(`/tournaments/${id}/email`)}
+              className="flex items-center gap-2.5 px-[15px] py-[15px] bg-[#083F92]/10 hover:bg-[#083F92]/15 text-[#000000] rounded-[100px] transition-colors focus:outline-none h-[72px] shadow-sm w-[118px] justify-center"
+            >
+              <div className="w-[42px] h-[42px] bg-[#083F92] rounded-full flex items-center justify-center text-white relative shadow-md shrink-0">
+                <Mail className="w-4 h-4" />
+              </div>
+              <span className="font-poppins font-medium text-[14px] leading-[20px] tracking-[-0.019em] pr-1">
+                Email
+              </span>
+            </button>
+            )}
+
             {/* Edit Button */}
             {canEdit && (
             <button

@@ -30,6 +30,27 @@ export interface TournamentsResponse {
   };
 }
 
+/** Set by the update endpoint only when the save moved the tournament's date. */
+export interface TournamentRescheduled {
+  previousDate: string;
+  newDate: string;
+  registeredCount: number;
+}
+
+export interface TournamentEmailRecipients {
+  tournament: Pick<Tournament, '_id' | 'title' | 'date' | 'location'>;
+  /** Registered children. */
+  playerCount: number;
+  /** Parent accounts that will get the email — siblings share one. */
+  familyCount: number;
+}
+
+export interface SendTournamentEmailRequest {
+  subject: string;
+  /** The composer's HTML. The server sanitises it before it is sent. */
+  message: string;
+}
+
 export const tournamentService = {
   getTournaments: async (page: number, limit: number, search: string = '', status?: string): Promise<TournamentsResponse> => {
     const params: any = { page, limit };
@@ -52,6 +73,25 @@ export const tournamentService = {
 
   updateTournament: async (id: string, data: any): Promise<any> => {
     const response = await axiosInstance.put(`/tournament/${id}`, data);
+    return response.data;
+  },
+
+  getEmailRecipients: async (id: string): Promise<{ data: TournamentEmailRecipients }> => {
+    const response = await axiosInstance.get(`/tournament/${id}/email/recipients`);
+    return response.data;
+  },
+
+  /** The exact email the families would receive, as a full HTML document. */
+  previewEmail: async (id: string, message: string): Promise<{ data: { html: string } }> => {
+    const response = await axiosInstance.post(`/tournament/${id}/email/preview`, { message });
+    return response.data;
+  },
+
+  sendEmail: async (
+    id: string,
+    data: SendTournamentEmailRequest
+  ): Promise<{ message: string; data: { familyCount: number } }> => {
+    const response = await axiosInstance.post(`/tournament/${id}/email`, data);
     return response.data;
   },
 

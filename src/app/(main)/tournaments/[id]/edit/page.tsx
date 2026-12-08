@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { TournamentForm } from '@/features/tournaments/components/tournament-form';
 import { useGetTournament } from '@/features/tournaments/hooks/use-get-tournament';
 import { useUpdateTournament } from '@/features/tournaments/hooks/use-update-tournament';
+import type { TournamentRescheduled } from '@/features/tournaments/services/tournament.service';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 export default function EditTournamentPage() {
@@ -19,7 +20,15 @@ export default function EditTournamentPage() {
 
   const handleSubmit = (data: any) => {
     updateTournament({ id, data }, {
-      onSuccess: () => {
+      onSuccess: (response) => {
+        // A new date is not announced automatically. When anyone is registered,
+        // go straight to writing to them, with the change already drafted.
+        const rescheduled: TournamentRescheduled | null | undefined = response?.data?.rescheduled;
+        if (rescheduled && rescheduled.registeredCount > 0) {
+          const query = new URLSearchParams({ reason: 'rescheduled', previous: rescheduled.previousDate });
+          router.push(`/tournaments/${id}/email?${query}`);
+          return;
+        }
         setShowSuccess(true);
       }
     });
