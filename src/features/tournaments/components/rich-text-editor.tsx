@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
@@ -14,8 +13,6 @@ import {
   List,
   ListOrdered,
   Quote,
-  Link2,
-  Link2Off,
   Undo2,
   Redo2,
   type LucideIcon,
@@ -34,9 +31,8 @@ interface RichTextEditorProps {
  * The email composer's editor.
  *
  * Offers only what an email can carry reliably and what the server's sanitiser
- * keeps: paragraphs, two heading sizes, bold/italic/underline/strike, lists,
- * quotes and links. No images, colours or fonts — those are where emails break
- * across clients.
+ * keeps: paragraphs, two heading sizes, bold/italic/underline/strike, lists and
+ * quotes. No links, images, colours or fonts.
  */
 export function RichTextEditor({ initialContent = '', onChange, placeholder, disabled }: RichTextEditorProps) {
   const editor = useEditor({
@@ -45,7 +41,9 @@ export function RichTextEditor({ initialContent = '', onChange, placeholder, dis
         heading: { levels: [2, 3] },
         code: false,
         codeBlock: false,
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+        // No links in these emails: off entirely, so typing or pasting a URL
+        // stays plain text rather than becoming a link.
+        link: false,
       }),
       Placeholder.configure({ placeholder: placeholder ?? 'Write your message…' }),
     ],
@@ -72,7 +70,7 @@ export function RichTextEditor({ initialContent = '', onChange, placeholder, dis
         '[&_.tiptap_p]:mb-3 [&_.tiptap_h2]:mb-3 [&_.tiptap_h2]:text-[20px] [&_.tiptap_h2]:font-bold [&_.tiptap_h2]:text-[#083F92]',
         '[&_.tiptap_h3]:mb-2.5 [&_.tiptap_h3]:text-[17px] [&_.tiptap_h3]:font-bold [&_.tiptap_h3]:text-[#083F92]',
         '[&_.tiptap_ul]:mb-3 [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6 [&_.tiptap_ol]:mb-3 [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-6',
-        '[&_.tiptap_li_p]:mb-1 [&_.tiptap_a]:text-[#083F92] [&_.tiptap_a]:underline',
+        '[&_.tiptap_li_p]:mb-1',
         '[&_.tiptap_blockquote]:mb-3 [&_.tiptap_blockquote]:border-l-[3px] [&_.tiptap_blockquote]:border-[#083F92] [&_.tiptap_blockquote]:pl-3.5 [&_.tiptap_blockquote]:text-[#4b5563]',
         '[&_.tiptap_hr]:my-4 [&_.tiptap_hr]:border-[#DADADA]',
         '[&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-[#9CA3AF] [&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]'
@@ -85,8 +83,6 @@ export function RichTextEditor({ initialContent = '', onChange, placeholder, dis
 }
 
 function Toolbar({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
-  const [linkDraft, setLinkDraft] = useState<string | null>(null);
-
   // Toolbar state is read through a selector, so typing re-renders the
   // buttons only when what they show actually changes.
   const state = useEditorState({
@@ -101,27 +97,12 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
       quote: e.isActive('blockquote'),
-      link: e.isActive('link'),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
   });
 
   const chain = () => editor.chain().focus();
-
-  const openLink = () => {
-    setLinkDraft((editor.getAttributes('link').href as string | undefined) ?? 'https://');
-  };
-
-  const applyLink = () => {
-    const href = (linkDraft ?? '').trim();
-    if (!href || href === 'https://') {
-      chain().extendMarkRange('link').unsetLink().run();
-    } else {
-      chain().extendMarkRange('link').setLink({ href }).run();
-    }
-    setLinkDraft(null);
-  };
 
   const buttons: Array<{ label: string; icon: LucideIcon; active?: boolean; enabled?: boolean; run: () => void } | 'divider'> = [
     { label: 'Bold', icon: Bold, active: state.bold, run: () => chain().toggleBold().run() },
@@ -136,16 +117,12 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
     { label: 'Numbered list', icon: ListOrdered, active: state.ordered, run: () => chain().toggleOrderedList().run() },
     { label: 'Quote', icon: Quote, active: state.quote, run: () => chain().toggleBlockquote().run() },
     'divider',
-    { label: state.link ? 'Edit link' : 'Add link', icon: Link2, active: state.link, run: openLink },
-    { label: 'Remove link', icon: Link2Off, enabled: state.link, run: () => chain().extendMarkRange('link').unsetLink().run() },
-    'divider',
     { label: 'Undo', icon: Undo2, enabled: state.canUndo, run: () => chain().undo().run() },
     { label: 'Redo', icon: Redo2, enabled: state.canRedo, run: () => chain().redo().run() },
   ];
 
   return (
-    <div className="border-b border-[#DADADA]">
-      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 px-2 py-2">
+    <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 border-b border-[#DADADA] px-2 py-2">
         {buttons.map((button, index) =>
           button === 'divider' ? (
             <span key={`divider-${index}`} aria-hidden className="mx-1 h-5 w-px bg-[#DADADA]" />
@@ -167,38 +144,6 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
             </button>
           )
         )}
-      </div>
-
-      {linkDraft !== null && (
-        <form
-          className="flex flex-wrap items-center gap-2 border-t border-[#DADADA] px-3 py-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyLink();
-          }}
-        >
-          <input
-            autoFocus
-            type="url"
-            value={linkDraft}
-            onChange={(event) => setLinkDraft(event.target.value)}
-            onKeyDown={(event) => event.key === 'Escape' && setLinkDraft(null)}
-            placeholder="https://example.org"
-            aria-label="Link address"
-            className="h-9 min-w-0 flex-1 rounded-[8px] border border-[#DADADA] px-3 font-poppins text-[14px] outline-none focus:border-[#083F92]"
-          />
-          <button type="submit" className="h-9 rounded-[20px] bg-[#083F92] px-4 font-poppins text-[13px] font-semibold text-white hover:bg-[#083F92]/90">
-            Apply
-          </button>
-          <button
-            type="button"
-            onClick={() => setLinkDraft(null)}
-            className="h-9 rounded-[20px] px-3 font-poppins text-[13px] font-medium text-[#565656] hover:bg-[#083F92]/5"
-          >
-            Cancel
-          </button>
-        </form>
-      )}
     </div>
   );
 }
