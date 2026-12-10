@@ -132,8 +132,8 @@ export interface TeamSummary {
  * because they belong to the household, not to this child.
  */
 export interface PlayerProfile extends UserListItem {
+  /** Paid registrations in tournaments of any status. */
   totalTournaments?: number;
-  totalWins?: number;
   updatedAt?: string;
   masterFileChecked?: boolean;
   /** Optional, admin-set. Returned by the API as null when never set. */

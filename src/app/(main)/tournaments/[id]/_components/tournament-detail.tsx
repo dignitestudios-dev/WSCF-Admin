@@ -7,6 +7,9 @@ import { useInfiniteTournamentParticipants } from '@/features/tournaments/hooks/
 import { WinTdExportCard } from '@/features/results/components/wintd-export-card';
 import { useDeleteTournament } from '@/features/tournaments/hooks/use-delete-tournament';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ParticipantDivisionDialog } from '@/features/tournaments/components/participant-division-dialog';
+import { tournamentService } from '@/features/tournaments/services/tournament.service';
+import { toast } from '@/lib/toast';
 import {
   ChevronLeft,
   Edit3,
@@ -18,7 +21,8 @@ import {
   CreditCard,
   Clock,
   Pencil,
-  Mail
+  Mail,
+  Download
 } from 'lucide-react';
 import Link from 'next/link';
 import { PageTransition } from '@/components/animations/page-transition';
@@ -35,13 +39,25 @@ export default function TournamentDetail() {
   const [participantToEdit, setParticipantToEdit] = useState<{ _id: string; user?: { name?: string }; team?: { _id: string; name?: string } | null } | null>(null);
 
   const { data: response, isLoading } = useGetTournament(id);
+  // The entry whose division is being changed.
+  const [participantToMove, setParticipantToMove] = useState<{ _id: string; user?: { name?: string } } | null>(null);
+
+  // Everyone, which the header and its buttons are decided by.
   const {
     data: participantsResponse,
     isLoading: isParticipantsLoading,
+  } = useInfiniteTournamentParticipants(id);
+  // The rows under the selected tab. "" is the All tab, which is the same query
+  // as above and so is not fetched twice.
+  const [divisionTab, setDivisionTab] = useState('');
+  const {
+    data: listResponse,
+    isLoading: isListLoading,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useInfiniteTournamentParticipants(id);
+  } = useInfiniteTournamentParticipants(id, undefined, divisionTab || undefined);
+  const [isDownloadingChecklist, setIsDownloadingChecklist] = useState(false);
   const { mutate: deleteTournament, isPending: isDeleting } = useDeleteTournament();
   const tournament = response?.data?.tournament;
 
@@ -86,19 +102,66 @@ export default function TournamentDetail() {
     division: divisions,
   };
 
+  // Stands where an action button will be, so nothing is offered before it is
+  // known which actions apply.
+  const buttonSkeleton = (
+    <Skeleton className="h-[72px] w-[115px] rounded-[100px] shrink-0" />
+  );
+
   if (isLoading) {
     return (
       <div className="w-full h-full p-6 flex flex-col gap-6">
-        <Skeleton className="w-[100px] h-6" />
-        <Skeleton className="w-1/3 h-8" />
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full">
+          <div className="flex flex-col gap-3 w-full md:w-1/3">
+            <Skeleton className="w-[100px] h-6" />
+            <Skeleton className="w-full h-8" />
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {buttonSkeleton}
+            {buttonSkeleton}
+          </div>
+        </div>
         <Skeleton className="w-full h-[500px] rounded-[24px]" />
       </div>
     );
   }
 
   const registeredPlayers: any[] =
-    participantsResponse?.pages.flatMap((page) => page.data?.participants ?? []) ?? [];
+    listResponse?.pages.flatMap((page) => page.data?.participants ?? []) ?? [];
   const totalItems = participantsResponse?.pages[0]?.pagination?.totalItems || 0;
+  // Zero only means "nobody registered" once the list has actually arrived.
+  // While it is loading, or if it failed, neither Email nor Delete is offered.
+  const hasParticipantCount = Boolean(participantsResponse);
+
+  const divisionCounts: Record<string, number> =
+    participantsResponse?.pages[0]?.data?.divisionCounts ?? {};
+  const divisionTabs = [
+    { id: '', label: 'All', count: totalItems },
+    ...(tournament?.divisions ?? []).map((d: any) => ({
+      id: String(d._id),
+      label: getDivisionLabel(d),
+      count: divisionCounts[String(d._id)] ?? 0,
+    })),
+  ];
+
+  const downloadChecklist = async () => {
+    setIsDownloadingChecklist(true);
+    try {
+      const blob = await tournamentService.downloadChecklist(id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${tournamentTitle.replace(/[^a-zA-Z0-9]+/g, '-')}-Checklist.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Could not download the checklist. Try again.');
+    } finally {
+      setIsDownloadingChecklist(false);
+    }
+  };
 
   return (
     <PageTransition>
@@ -127,6 +190,16 @@ export default function TournamentDetail() {
 
           {/* Right Action buttons: Email, Edit & Delete */}
           <div className="flex items-center gap-3 shrink-0">
+            {/* Which buttons belong here depends on who is registered, so the
+                whole group waits for that rather than changing under the
+                pointer. */}
+            {isParticipantsLoading ? (
+              <>
+                {buttonSkeleton}
+                {canEdit && buttonSkeleton}
+              </>
+            ) : (
+              <>
             {/* Writing to registered families works in any state — a
                 completed tournament may still need a follow-up. */}
             {totalItems > 0 && (
@@ -160,7 +233,7 @@ export default function TournamentDetail() {
 
             {/* A tournament with anyone registered cannot be deleted — the API
                 refuses it — so the button is not offered at all. */}
-            {totalItems === 0 && (
+            {hasParticipantCount && totalItems === 0 && (
             <button
               onClick={() => setShowDeleteConfirm(true)}
               className="flex items-center gap-2.5 px-[15px] py-[15px] bg-[#083F92]/10 hover:bg-[#083F92]/15 text-[#000000] rounded-[100px] transition-colors focus:outline-none h-[72px] shadow-sm w-[124px] justify-center"
@@ -172,6 +245,8 @@ export default function TournamentDetail() {
                 Delete
               </span>
             </button>
+            )}
+              </>
             )}
           </div>
         </div>
@@ -239,6 +314,42 @@ export default function TournamentDetail() {
               <h2 className="font-poppins font-bold text-[24px] leading-[36px] text-[#083F92] m-0">
                 Registered Players ({totalItems})
               </h2>
+              <button
+                type="button"
+                onClick={downloadChecklist}
+                disabled={totalItems === 0 || isDownloadingChecklist}
+                className="inline-flex h-[40px] w-fit cursor-pointer items-center gap-2 rounded-full bg-[#083F92] px-5 font-poppins text-[13px] font-semibold text-white transition-colors hover:bg-[#062c68] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#083F92]/40 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download aria-hidden="true" className="h-4 w-4" />
+                {isDownloadingChecklist ? 'Preparing...' : 'Download Checklist'}
+              </button>
+            </div>
+
+            {/* All, then one tab per division */}
+            <div role="tablist" aria-label="Divisions" className="flex flex-wrap gap-2">
+              {divisionTabs.map((tab) => {
+                const isActive = divisionTab === tab.id;
+                return (
+                  <button
+                    key={tab.id || 'all'}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setDivisionTab(tab.id)}
+                    className={`inline-flex min-h-[40px] max-w-full cursor-pointer items-center gap-2 rounded-full px-4 py-2 font-poppins text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#083F92]/40 ${isActive
+                      ? 'bg-[#083F92] text-white'
+                      : 'bg-white text-[#083F92] hover:bg-[#083F92]/10'
+                      }`}
+                  >
+                    <span className="break-words [overflow-wrap:anywhere] text-left">{tab.label}</span>
+                    {hasParticipantCount && (
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${isActive ? 'bg-white/20' : 'bg-[#083F92]/10'}`}>
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Inner Sub-Table White Card Container */}
@@ -247,7 +358,7 @@ export default function TournamentDetail() {
               {/* Scrollable Table Area */}
               {/* The list scrolls inside this box, so the details and the
                   heading above stay in place while the roster is read. */}
-              <div className="overflow-auto w-full max-h-[70vh] app-scroll">
+              <div key={divisionTab || 'all'} className="overflow-auto w-full max-h-[70vh] app-scroll">
                 <table className="w-full border-collapse min-w-[960px]">
 
                   {/* Table Header */}
@@ -266,7 +377,7 @@ export default function TournamentDetail() {
 
                   {/* Table Body */}
                   <tbody>
-                    {isParticipantsLoading ? (
+                    {isListLoading ? (
                       <tr>
                         <td colSpan={8} className="px-6 py-8 text-center text-[#636363]">
                           Loading participants...
@@ -275,7 +386,7 @@ export default function TournamentDetail() {
                     ) : registeredPlayers.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="px-6 py-8 text-center text-[#636363]">
-                          No participants found.
+                          {divisionTab ? 'No participants in this division.' : 'No participants found.'}
                         </td>
                       </tr>
                     ) : (
@@ -291,11 +402,24 @@ export default function TournamentDetail() {
                             <td className="px-6 py-3 font-semibold">{player.playerProfile?.membershipId || 'N/A'}</td>
                             <td className="px-6 py-3 font-semibold text-black max-w-[150px] truncate" title={player.user?.name}>{player.user?.name || 'N/A'}</td>
                             <td className="px-6 py-3 font-semibold text-black">{player.playerProfile?.grade || 'N/A'}</td>
-                            <td
-                              className="px-6 py-3 font-semibold text-[#083F92] max-w-[150px] truncate"
-                              title={player.division?.name || player.division?.label || 'N/A'}
-                            >
-                              {player.division?.name || player.division?.label || 'N/A'}
+                            <td className="px-6 py-3 font-semibold text-[#083F92] max-w-[190px]">
+                              <div className="flex items-center gap-2">
+                                <span className="min-w-0 truncate" title={player.division?.name || player.division?.label || 'N/A'}>
+                                  {player.division?.name || player.division?.label || 'N/A'}
+                                </span>
+                                {/* Fixed once results are published. */}
+                                {!tournament?.resultsPublishedAt && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setParticipantToMove(player)}
+                                    aria-label={`Change division for ${player.user?.name || 'this player'}`}
+                                    title="Change division for this tournament"
+                                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#083F92] text-white transition-colors hover:bg-[#062c68] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#083F92]/40"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                             <td className="px-6 py-3 font-semibold text-black max-w-[220px]">
                               <div className="flex items-center gap-2">
@@ -352,7 +476,7 @@ export default function TournamentDetail() {
                   </tbody>
 
                 </table>
-              {!isParticipantsLoading && (
+              {!isListLoading && (
                   <InfiniteScrollFooter
                     hasNextPage={Boolean(hasNextPage)}
                     isFetchingNextPage={isFetchingNextPage}
@@ -371,6 +495,14 @@ export default function TournamentDetail() {
         </div>
 
       </div>
+
+      <ParticipantDivisionDialog
+        open={Boolean(participantToMove)}
+        onOpenChange={(open) => !open && setParticipantToMove(null)}
+        tournamentId={id}
+        participantId={participantToMove?._id ?? ''}
+        playerName={participantToMove?.user?.name || 'Player'}
+      />
 
       <ParticipantTeamDialog
         open={Boolean(participantToEdit)}

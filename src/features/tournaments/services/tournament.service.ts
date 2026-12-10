@@ -51,6 +51,12 @@ export interface SendTournamentEmailRequest {
   message: string;
 }
 
+export interface ParticipantDivisions {
+  currentDivisionId: string;
+  player: { grade: string | null; rating: number | string };
+  divisions: { _id: string; name: string; criteria: string | null; eligible: boolean }[];
+}
+
 export const tournamentService = {
   getTournaments: async (page: number, limit: number, search: string = '', status?: string): Promise<TournamentsResponse> => {
     const params: any = { page, limit };
@@ -95,10 +101,30 @@ export const tournamentService = {
     return response.data;
   },
 
-  getTournamentParticipants: async (id: string, page: number, limit: number, search?: string): Promise<any> => {
+  getTournamentParticipants: async (id: string, page: number, limit: number, search?: string, divisionId?: string): Promise<any> => {
     const params: any = { page, limit };
     if (search) params.search = search;
+    if (divisionId) params.divisionId = divisionId;
     const response = await axiosInstance.get(`/tournament/${id}/participants`, { params });
+    return response.data;
+  },
+
+  getParticipantDivisions: async (id: string, participantId: string): Promise<{ data: ParticipantDivisions }> => {
+    const response = await axiosInstance.get(`/tournament/${id}/participants/${participantId}/divisions`);
+    return response.data;
+  },
+
+  /** Admin-only. Moves ONE entry to another division. */
+  setParticipantDivision: async (id: string, participantId: string, divisionId: string): Promise<{ message?: string }> => {
+    const response = await axiosInstance.patch(`/tournament/${id}/participants/${participantId}/division`, { divisionId });
+    return response.data;
+  },
+
+  /** Every registered player as a printable check-in sheet (PDF). */
+  downloadChecklist: async (id: string): Promise<Blob> => {
+    const response = await axiosInstance.get(`/tournament/${id}/participants/checklist`, {
+      responseType: 'blob'
+    });
     return response.data;
   },
 

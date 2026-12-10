@@ -12,7 +12,6 @@ import {
   ArrowRight,
   Crown,
   Trophy,
-  Flag,
   Star,
   Users as UsersIcon,
   Phone,
@@ -34,7 +33,9 @@ import { useInfiniteUserTournamentHistory } from '@/features/tournaments/hooks/u
 import { InfiniteScrollFooter } from '@/components/ui/infinite-scroll-footer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
+import { CopyButton } from '@/components/ui/copy-button';
 import { EmailVerifiedBadge } from '@/components/ui/email-verified-badge';
+import { ResultDocumentLinks } from '@/features/results/components/result-document-links';
 
 interface TournamentItem {
   id: number;
@@ -131,8 +132,6 @@ export default function UserProfile() {
     city: account?.address?.city || "N/A",
     performance: {
       totalTournaments: profile?.totalTournaments?.toString() || "0",
-      totalWins: profile?.totalWins?.toString() || "0",
-      quickestWin: "N/A",
       currentRating: profile?.ratingStatus === 'unrated' ? "Unrated" : (profile?.rating?.toString() || "0")
     },
     parentDetail: {
@@ -277,9 +276,16 @@ export default function UserProfile() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 min-w-0 max-w-full">
-                      <span className="font-poppins font-normal text-[14px] leading-[21px] text-[#DBDBDB] break-words [overflow-wrap:anywhere] min-w-0 max-w-full">
+                      <span className="select-text font-poppins font-normal text-[14px] leading-[21px] text-[#DBDBDB] break-words [overflow-wrap:anywhere] min-w-0 max-w-full">
                         {userData.email}
                       </span>
+                      {account?.email && (
+                        <CopyButton
+                          value={account.email}
+                          what="email"
+                          className="text-white/80 hover:bg-white/15 hover:text-white focus-visible:ring-white/60"
+                        />
+                      )}
                       <EmailVerifiedBadge verified={userData.emailVerified} />
                     </div>
                   </>
@@ -425,34 +431,6 @@ export default function UserProfile() {
                     {/* Divider Line */}
                     <div className="hidden md:block w-[4px] h-[18px] bg-[#CDCDCD] rounded-full shrink-0" />
 
-                    {/* Stat Item - Total Wins */}
-                    <div className="flex items-center gap-3">
-                      <div className="w-[32px] h-[32px] bg-[#083F92] text-white rounded-full flex items-center justify-center shrink-0">
-                        <Trophy className="w-4 h-4" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="font-poppins font-normal text-[14px] leading-[21px] text-[#797979]">Total Wins</span>
-                        <span className="font-poppins font-medium text-[20px] leading-[30px] text-[#083F92]">{userData.performance.totalWins}</span>
-                      </div>
-                    </div>
-
-                    {/* Divider Line */}
-                    <div className="hidden md:block w-[4px] h-[18px] bg-[#CDCDCD] rounded-full shrink-0" />
-
-                    {/* Stat Item - Quickest Win */}
-                    <div className="flex items-center gap-3">
-                      <div className="w-[32px] h-[32px] bg-[#083F92] text-white rounded-full flex items-center justify-center shrink-0">
-                        <Flag className="w-4 h-4" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="font-poppins font-normal text-[14px] leading-[21px] text-[#797979]">Quickest Win</span>
-                        <span className="font-poppins font-medium text-[20px] leading-[30px] text-[#083F92]">{userData.performance.quickestWin}</span>
-                      </div>
-                    </div>
-
-                    {/* Divider Line */}
-                    <div className="hidden md:block w-[4px] h-[18px] bg-[#CDCDCD] rounded-full shrink-0" />
-
                     {/* Stat Item - Current Rating */}
                     <div className="flex items-center gap-3">
                       <div className="w-[32px] h-[32px] bg-[#083F92] text-white rounded-full flex items-center justify-center shrink-0">
@@ -526,7 +504,12 @@ export default function UserProfile() {
                       </div>
                       <div className="flex flex-col min-w-0">
                         <span className="font-poppins font-normal text-[14px] leading-[21px] text-[#797979]">Email</span>
-                        <span className="font-poppins font-medium text-[20px] leading-[30px] text-[#083F92] break-words [overflow-wrap:anywhere]">{userData.parentDetail.email}</span>
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="select-text min-w-0 font-poppins font-medium text-[20px] leading-[30px] text-[#083F92] break-words [overflow-wrap:anywhere]">{userData.parentDetail.email}</span>
+                          {userData.parentDetail.email !== 'N/A' && (
+                            <CopyButton value={userData.parentDetail.email} what="email" />
+                          )}
+                        </span>
                       </div>
                     </div>
 
@@ -566,12 +549,16 @@ export default function UserProfile() {
                     <div className="text-center py-8 text-[#787878] font-poppins">Loading tournaments...</div>
                   ) : historyList.length > 0 ? (
                     historyList.map((t: any) => (
-                      <Link
+                      <div
                         key={t._id}
-                        href={`/tournaments/${t.tournament?._id || t._id}`}
-                        className="w-full min-h-[107px] py-4 md:py-0 bg-white border border-[#083F92]/30 rounded-[12px] shadow-[0px_4px_4px_rgba(0,0,0,0.05)] hover:shadow-[0px_4px_4px_rgba(0,0,0,0.1)] transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between px-6 cursor-pointer gap-4"
+                        className="relative w-full min-h-[107px] py-4 md:py-0 bg-white border border-[#083F92]/30 rounded-[12px] shadow-[0px_4px_4px_rgba(0,0,0,0.05)] hover:shadow-[0px_4px_4px_rgba(0,0,0,0.1)] transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between px-6 cursor-pointer gap-4"
                       >
-                        <div className="flex items-start md:items-center gap-4 w-full md:max-w-[85%]">
+                        <Link
+                          href={`/tournaments/${t.tournament?._id || t._id}`}
+                          aria-label={`Open ${t.tournament?.title || 'tournament'}`}
+                          className="absolute inset-0 rounded-[12px]"
+                        />
+                        <div className="flex items-start md:items-center gap-4 w-full min-w-0">
                           {/* Chess icon container */}
                           <div className="w-[40px] h-[40px] bg-[#083F92] text-white rounded-full flex items-center justify-center shrink-0">
                             <Crown className="w-5 h-5" />
@@ -600,7 +587,15 @@ export default function UserProfile() {
                         </div>
 
                         {/* Action & Badge details */}
-                        <div className="flex items-center justify-between md:justify-end gap-6 shrink-0 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-neutral-100">
+                        <div className="flex flex-wrap items-center justify-between md:justify-end gap-x-6 gap-y-3 shrink-0 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-neutral-100">
+                          {t.tournament?.hasResultsDocument && (
+                            <div className="relative z-10">
+                              <ResultDocumentLinks
+                                tournamentId={t.tournament._id}
+                                tournamentName={t.tournament.title}
+                              />
+                            </div>
+                          )}
                           <div className={`w-[89px] h-[38px] rounded-[8px] flex items-center justify-center font-poppins font-medium text-[13px] leading-[18px] ${tournamentFilter === 'Completed'
                             ? 'bg-[#083F92] text-white shadow-sm'
                             : 'bg-[#083F92]/10 text-[#083F92]'
@@ -609,7 +604,7 @@ export default function UserProfile() {
                           </div>
                           <ArrowRight className="w-6 h-6 text-black/80 hover:translate-x-0.5 transition-transform hidden md:block" />
                         </div>
-                      </Link>
+                      </div>
                     ))
                   ) : (
                     <EmptyState icon={Trophy} title="Nothing in this status" description="This player has no tournaments here yet." />

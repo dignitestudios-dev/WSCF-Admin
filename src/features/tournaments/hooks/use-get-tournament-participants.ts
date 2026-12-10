@@ -10,11 +10,11 @@ export function useGetTournamentParticipants(id: string, page: number, limit: nu
   });
 }
 
-export function useInfiniteTournamentParticipants(id: string, search?: string) {
+export function useInfiniteTournamentParticipants(id: string, search?: string, divisionId?: string) {
   return useInfiniteList({
-    queryKey: ['tournamentParticipants', id, 'infinite', { search }],
+    queryKey: ['tournamentParticipants', id, 'infinite', { search, divisionId }],
     fetchPage: (page) =>
-      tournamentService.getTournamentParticipants(id, page, LIST_BATCH_SIZE, search),
+      tournamentService.getTournamentParticipants(id, page, LIST_BATCH_SIZE, search, divisionId),
     enabled: !!id,
   });
 }
