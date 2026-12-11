@@ -14,7 +14,8 @@ import {
   LogOut,
   Loader2,
   X,
-  TicketPercent, Star
+  TicketPercent, Star,
+  History
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -40,6 +41,7 @@ export function Sidebar({ onClose }: SidebarProps) {
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
     { name: 'Users', href: '/users', icon: Users },
     { name: 'Rating Requests', href: '/rating-requests', icon: Star },
+    { name: 'Old Rating File', href: '/old-rating-file', icon: History },
     { name: 'Tournaments', href: '/tournaments', icon: Trophy },
     { name: 'Teams', href: '/teams', icon: UserPlus },
     // Current Enrolled Users is hidden from navigation but the route and its

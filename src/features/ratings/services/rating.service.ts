@@ -50,6 +50,38 @@ export interface MasterFileRecord {
    * missed it.
    */
   isClaimed: boolean;
+  sigma?: string | null;
+  /** The player holding this record, when there is one. */
+  player?: {
+    _id: string;
+    firstName?: string;
+    lastName?: string;
+    membershipId?: string | null;
+    rating: number;
+    ratingStatus: 'pending' | 'assigned' | 'unrated';
+  } | null;
+}
+
+export type MasterFileStatus = 'taken' | 'available';
+
+export interface MasterFileCounts {
+  total: number;
+  taken: number;
+  available: number;
+}
+
+/** A registered player a rating-file record can be given to. */
+export interface AssignablePlayer {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  grade: string | null;
+  membershipId: string | null;
+  rating: number;
+  ratingStatus: 'pending' | 'assigned' | 'unrated';
+  /** The record they hold now, which assigning another one frees. */
+  masterPlayerId?: string | null;
+  userId: { _id: string; name: string; email: string } | null;
 }
 
 interface Paginated<T> {
@@ -80,10 +112,37 @@ export const ratingService = {
   searchMasterFile: async (
     search = '',
     page = 1,
-    limit = 10
-  ): Promise<Paginated<{ records: MasterFileRecord[] }>> => {
+    limit = 10,
+    status?: MasterFileStatus
+  ): Promise<Paginated<{ records: MasterFileRecord[]; counts: MasterFileCounts }>> => {
     const response = await axiosInstance.get('/player/master-file', {
-      params: { search, page, limit },
+      params: { search, page, limit, status },
+    });
+    return response.data;
+  },
+
+  /** Takes a record back from its player, who becomes unrated. */
+  releaseRecord: async (recordId: string): Promise<{ message: string }> => {
+    const response = await axiosInstance.post(`/player/master-file/${recordId}/release`);
+    return response.data;
+  },
+
+  searchAssignablePlayers: async (
+    search: string
+  ): Promise<Paginated<{ players: AssignablePlayer[] }>> => {
+    const response = await axiosInstance.get('/player/master-file/assignable-players', {
+      params: { search },
+    });
+    return response.data;
+  },
+
+  /** Gives a free record to a player. */
+  assignRecord: async (
+    recordId: string,
+    playerProfileId: string
+  ): Promise<{ message: string }> => {
+    const response = await axiosInstance.post(`/player/master-file/${recordId}/assign`, {
+      playerProfileId,
     });
     return response.data;
   },

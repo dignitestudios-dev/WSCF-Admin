@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { ratingService } from '../services/rating.service';
+import { ratingService, type MasterFileStatus } from '../services/rating.service';
 import { LIST_BATCH_SIZE, useInfiniteList } from '@/hooks/use-infinite-list';
 
 export function useRatingRequests(
@@ -73,6 +73,66 @@ export function useMasterFileSearch(search: string, page = 1, limit = 10) {
     queryKey: ['master-file', search, page, limit],
     queryFn: () => ratingService.searchMasterFile(search, page, limit),
     enabled: search.trim().length > 0,
+  });
+}
+
+/** The whole rating file, for its own page. */
+export function useInfiniteMasterFile(search: string, status: MasterFileStatus | '') {
+  return useInfiniteList({
+    queryKey: ['master-file', 'infinite', { search, status }],
+    fetchPage: (page) =>
+      ratingService.searchMasterFile(search, page, LIST_BATCH_SIZE, status || undefined),
+  });
+}
+
+export function useReleaseRating() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (recordId: string) => ratingService.releaseRecord(recordId),
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ['master-file'] });
+      queryClient.invalidateQueries({ queryKey: ['rating-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['user'] });
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast.success(response?.message || 'Rating released');
+    },
+    onError: (error: Error & { response?: { data?: { message?: string } } }) => {
+      toast.error(error?.response?.data?.message || error?.message || 'Failed to release the rating');
+    },
+  });
+}
+
+/** Players to pick from when assigning a record. Only fetched while picking. */
+export function useAssignablePlayers(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['assignable-players', search],
+    queryFn: () => ratingService.searchAssignablePlayers(search),
+    select: (response) => response.data?.players ?? [],
+    enabled,
+    staleTime: 0,
+  });
+}
+
+export function useAssignRecord() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ recordId, playerProfileId }: { recordId: string; playerProfileId: string }) =>
+      ratingService.assignRecord(recordId, playerProfileId),
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ['master-file'] });
+      queryClient.invalidateQueries({ queryKey: ['assignable-players'] });
+      queryClient.invalidateQueries({ queryKey: ['rating-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['user'] });
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast.success(response?.message || 'Rating assigned');
+    },
+    onError: (error: Error & { response?: { data?: { message?: string } } }) => {
+      // The record may have been taken since the list loaded.
+      queryClient.invalidateQueries({ queryKey: ['master-file'] });
+      toast.error(error?.response?.data?.message || error?.message || 'Failed to assign the rating');
+    },
   });
 }
 
