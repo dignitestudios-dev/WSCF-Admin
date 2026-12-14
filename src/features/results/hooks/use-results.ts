@@ -1,3 +1,4 @@
+import { invalidatePlayerQueries } from '@/features/players/hooks/use-players';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import { resultService, type PublishPayload } from '../services/result.service';
@@ -70,7 +71,7 @@ export function usePublishResults() {
       // record all move once the job finishes.
       queryClient.invalidateQueries({ queryKey: ['results', variables.tournamentId] });
       queryClient.invalidateQueries({ queryKey: ['tournaments'] });
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+      invalidatePlayerQueries(queryClient);
       toast.success(response?.message || 'Results accepted');
     },
     onError: (error: any) => {

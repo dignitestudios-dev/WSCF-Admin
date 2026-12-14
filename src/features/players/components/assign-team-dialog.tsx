@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { teamLabel, teamService } from '@/features/teams/services/team.service';
 import { useAddTeamMembers, useRemoveTeamMembers } from '@/features/teams/hooks/use-teams';
+import { invalidatePlayerQueries } from '../hooks/use-players';
 
 interface AssignTeamDialogProps {
   open: boolean;
@@ -76,8 +77,7 @@ function AssignTeamForm({
       } else if (currentId) {
         await removeMember({ teamId: currentId, playerIds: [playerId] });
       }
-      queryClient.invalidateQueries({ queryKey: ['user', playerId] });
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+      invalidatePlayerQueries(queryClient);
       onClose();
     } catch {
       // surfaced by the mutation's toast

@@ -5,7 +5,9 @@ export interface DashboardKPIsResponse {
   message: string;
   data: {
     totalUsers: number;
-    activeUsers: number;
+    /** Memberships, any status: the total on the Members page. */
+    totalMembers: number;
+    activeMembers: number;
     tournaments: {
       upcoming: number;
       ongoing: number;

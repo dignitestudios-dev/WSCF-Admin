@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { playerProfileHref } from '@/features/players/routes';
 import { History, Undo2, UserPlus } from 'lucide-react';
 import { AssignRecordDialog } from './assign-record-dialog';
 import { PageTransition } from '@/components/animations/page-transition';
@@ -137,7 +138,7 @@ export default function OldRatingFile() {
                       <td className="max-w-[240px] truncate px-6 py-3">
                         {record.player ? (
                           <Link
-                            href={`/users/${record.player._id}`}
+                            href={playerProfileHref(record.player._id)}
                             className="font-semibold underline transition-opacity hover:opacity-80"
                           >
                             {fullName(record.player)}

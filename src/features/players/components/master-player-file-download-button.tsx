@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { FileSpreadsheet, Loader2 } from 'lucide-react';
-import { userService } from '@/features/users/services/user.service';
+import { playerService } from '../services/player.service';
 import { toast } from '@/lib/toast';
 
 /**
@@ -21,7 +21,7 @@ export function MasterPlayerFileDownloadButton() {
     try {
       setIsPreparing(true);
       toast.info('Preparing the Master Player File. This can take a minute for a large roster.');
-      const blob = await userService.exportMasterPlayerFile();
+      const blob = await playerService.exportMasterPlayerFile();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

@@ -19,7 +19,7 @@ import { useDashboardKPIs } from '@/features/dashboard/hooks/use-dashboard-kpis'
 // import { Skeleton } from "@/components/ui/skeleton";
 import { useTournaments } from '@/features/tournaments/hooks/use-tournaments';
 import { Skeleton } from "@/components/ui/skeleton";
-import { MasterPlayerFileDownloadButton } from '@/features/users/components/master-player-file-download-button';
+import { MasterPlayerFileDownloadButton } from '@/features/players/components/master-player-file-download-button';
 
 const chartConfig = {
   completed: {
@@ -130,7 +130,7 @@ export default function Dashboard() {
               {/* Card 1: Total Users */}
               <div className="w-full sm:w-[236.5px] h-[240px] bg-[#083F92]/10 rounded-[24px] relative shadow-sm group hover:shadow-md transition-all duration-200 shrink-0">
                 <span className="absolute left-[16px] top-[16px] font-poppins font-light text-[16px] leading-[24px] tracking-[-0.019em] text-[#000000]/70">
-                  Total Players
+                  Total Users
                 </span>
                 <button
                   type="button"
@@ -149,20 +149,20 @@ export default function Dashboard() {
                 )}
 
                 <span className="absolute left-[16px] top-[204px] font-poppins font-normal text-[12px] leading-[18px] tracking-[-0.02em] text-[#000000]/60">
-                  Every player profile on the platform
+                  Parent accounts
                 </span>
 
               </div>
 
-              {/* Card 2: Active Users */}
+              {/* Card 2: Total Members */}
               <div className="w-full sm:w-[236.5px] h-[240px] bg-[#083F92]/10 rounded-[24px] relative shadow-sm group hover:shadow-md transition-all duration-200 shrink-0">
                 <span className="absolute left-[16px] top-[16px] font-poppins font-light text-[16px] leading-[24px] tracking-[-0.019em] text-[#000000]/70">
-                  Active Players
+                  Total Members
                 </span>
                 <button
                   type="button"
-                  onClick={() => router.push('/users')}
-                  aria-label="View all users"
+                  onClick={() => router.push('/membership')}
+                  aria-label="View all members"
                   className="absolute right-[8.5px] top-[8px] w-[42px] h-[42px] bg-[#083F92] text-white rounded-full flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200 hover:bg-[#062f6f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#083F92] cursor-pointer">
                   <ArrowUpRight className="w-5 h-5" />
                 </button>
@@ -171,12 +171,12 @@ export default function Dashboard() {
                   <Skeleton className="absolute left-[16px] top-[93px] h-[54px] w-[120px] rounded-lg" />
                 ) : (
                   <h2 className="absolute left-[16px] top-[93px] h-[54px] font-poppins font-semibold text-[44px] leading-[54px] tracking-[-0.019em] text-[#083F92] flex items-center">
-                    {formatCount(kpis?.activeUsers)}
+                    {formatCount(kpis?.totalMembers)}
                   </h2>
                 )}
 
                 <span className="absolute left-[16px] top-[204px] font-poppins font-normal text-[12px] leading-[18px] tracking-[-0.02em] text-[#000000]/60">
-                  Active memberships
+                  {kpis ? `${formatCount(kpis.activeMembers)} with an active membership` : 'Players with a membership'}
                 </span>
 
               </div>

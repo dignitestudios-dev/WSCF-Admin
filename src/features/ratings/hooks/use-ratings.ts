@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import { ratingService, type MasterFileStatus } from '../services/rating.service';
 import { LIST_BATCH_SIZE, useInfiniteList } from '@/hooks/use-infinite-list';
+import { invalidatePlayerQueries } from '@/features/players/hooks/use-players';
 
 export function useRatingRequests(
   page = 1,
@@ -93,8 +94,7 @@ export function useReleaseRating() {
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['master-file'] });
       queryClient.invalidateQueries({ queryKey: ['rating-requests'] });
-      queryClient.invalidateQueries({ queryKey: ['user'] });
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+      invalidatePlayerQueries(queryClient);
       toast.success(response?.message || 'Rating released');
     },
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
@@ -124,8 +124,7 @@ export function useAssignRecord() {
       queryClient.invalidateQueries({ queryKey: ['master-file'] });
       queryClient.invalidateQueries({ queryKey: ['assignable-players'] });
       queryClient.invalidateQueries({ queryKey: ['rating-requests'] });
-      queryClient.invalidateQueries({ queryKey: ['user'] });
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+      invalidatePlayerQueries(queryClient);
       toast.success(response?.message || 'Rating assigned');
     },
     onError: (error: Error & { response?: { data?: { message?: string } } }) => {
@@ -152,8 +151,7 @@ export function useAssignRating() {
       // The queue, the badge, the master file and user profiles all update
       queryClient.invalidateQueries({ queryKey: ['rating-requests'] });
       queryClient.invalidateQueries({ queryKey: ['master-file'] });
-      queryClient.invalidateQueries({ queryKey: ['user'] });
-      queryClient.invalidateQueries({ queryKey: ['users'] });
+      invalidatePlayerQueries(queryClient);
       toast.success(response?.message || 'Rating assigned');
     },
 

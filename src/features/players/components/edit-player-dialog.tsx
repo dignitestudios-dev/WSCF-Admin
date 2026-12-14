@@ -21,7 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useUpdateUser } from '../hooks/use-users';
+import { useUpdatePlayer } from '../hooks/use-players';
+import type { PlayerProfile } from '../services/player.service';
 import { toast } from '@/lib/toast';
 
 const GENDER_OPTIONS = [
@@ -146,54 +147,19 @@ const editUserSchema = z.object({
 type EditUserFormData = z.infer<typeof editUserSchema>;
 
 /**
- * `userId` is the PLAYER being edited — a child. The name, grade and rating
- * belong to them; the address and guardian details belong to the account and
- * are shared with any siblings, which the dialog says out loud.
+ * The name, grade and birth date belong to this child; the address and guardian
+ * details belong to the parent account and are shared with any siblings, which
+ * the dialog says out loud.
  */
-interface EditUserDialogProps {
+interface EditPlayerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  userId: string;
-  initialData: {
-    user?: {
-      name?: string;
-      address?: {
-        streetAddress?: string | null;
-        city?: string | null;
-        zipCode?: number | null;
-      };
-      parents?: {
-        father?: { name?: string; phone?: string };
-        mother?: { name?: string; phone?: string };
-      };
-    } | null;
-    playerProfile?: {
-      firstName?: string;
-      lastName?: string;
-      gender?: string;
-      // Null when the API has never had a value for it.
-      sigma?: string | null;
-      // ISO string from the API; null for a player created without one.
-      dob?: string | null;
-      grade?: string;
-      rating?: number;
-      account?: {
-        address?: {
-          streetAddress?: string | null;
-          city?: string | null;
-          zipCode?: number | null;
-        };
-        parents?: {
-          father?: { name?: string; phone?: string };
-          mother?: { name?: string; phone?: string };
-        };
-      } | null;
-    } | null;
-  } | null;
+  playerId: string;
+  player: PlayerProfile | null;
 }
 
-export function EditUserDialog({ open, onOpenChange, userId, initialData }: EditUserDialogProps) {
-  const { mutateAsync: updateUser, isPending } = useUpdateUser(userId);
+export function EditPlayerDialog({ open, onOpenChange, playerId, player }: EditPlayerDialogProps) {
+  const { mutateAsync: updatePlayer, isPending } = useUpdatePlayer(playerId);
 
   const [isDobOpen, setIsDobOpen] = useState(false);
   const birthDateRange = getBirthDateRange();
@@ -226,10 +192,9 @@ export function EditUserDialog({ open, onOpenChange, userId, initialData }: Edit
   });
 
   useEffect(() => {
-    if (open && initialData) {
-      const profile = initialData.playerProfile;
-      // The account, whichever key the caller passed it under.
-      const account = initialData.user ?? profile?.account ?? null;
+    if (open && player) {
+      const profile = player;
+      const account = player.account;
       const address = account?.address;
 
       reset({
@@ -251,7 +216,7 @@ export function EditUserDialog({ open, onOpenChange, userId, initialData }: Edit
         motherPhone: formatPhoneNumber(account?.parents?.mother?.phone || ''),
       });
     }
-  }, [open, initialData, reset]);
+  }, [open, player, reset]);
 
   const onSubmit = async (data: EditUserFormData) => {
     const payload = {
@@ -277,8 +242,8 @@ export function EditUserDialog({ open, onOpenChange, userId, initialData }: Edit
     };
 
     try {
-      await updateUser(payload);
-      toast.success('User profile updated successfully');
+      await updatePlayer(payload);
+      toast.success('Player updated successfully');
       onOpenChange(false);
     } catch (error) {
       // Error is handled by react-query / global toast
@@ -551,6 +516,9 @@ export function EditUserDialog({ open, onOpenChange, userId, initialData }: Edit
               </div>
             </div>
 
+            {/* A coach's players have no parents on the account. */}
+            {player?.account?.role !== 'coach' && (
+              <>
             {/* Father's Details */}
             <div className="flex flex-col gap-3 border-t border-neutral-100 pt-4">
               <h3 className="font-poppins font-semibold text-[16px] text-[#083F92] m-0">Father&apos;s Details</h3>
@@ -650,6 +618,8 @@ export function EditUserDialog({ open, onOpenChange, userId, initialData }: Edit
                 </div>
               </div>
             </div>
+              </>
+            )}
           </div>
 
           {/* Submit Button */}

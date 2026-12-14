@@ -25,6 +25,7 @@ import {
   Download
 } from 'lucide-react';
 import Link from 'next/link';
+import { playerProfileHref } from '@/features/players/routes';
 import { PageTransition } from '@/components/animations/page-transition';
 import { InfiniteScrollFooter } from '@/components/ui/infinite-scroll-footer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -460,7 +461,7 @@ export default function TournamentDetail() {
                             <td className="px-6 py-3 text-right">
                               {userId ? (
                                 <Link
-                                  href={`/users/${userId}`}
+                                  href={playerProfileHref(userId)}
                                   className="font-semibold underline text-black hover:opacity-80 transition-opacity tracking-[-0.02em]"
                                 >
                                   View Profile

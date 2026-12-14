@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { playerProfileHref } from '@/features/players/routes';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { ChevronLeft, FileSpreadsheet, Loader2, Pencil, Trash2, UserPlus, UsersRound } from 'lucide-react';
@@ -283,7 +284,7 @@ export default function TeamDetail() {
                         <td className="max-w-[260px] px-6 py-3">
                           {playerId ? (
                             <Link
-                              href={`/users/${playerId}`}
+                              href={playerProfileHref(playerId)}
                               title={memberName(member)}
                               className="block truncate font-semibold text-[#083F92] hover:underline"
                             >

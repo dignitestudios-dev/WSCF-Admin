@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { SearchInput } from '@/components/ui/search-input';
 import Link from 'next/link';
+import { playerProfileHref } from '@/features/players/routes';
 import { InfiniteScrollFooter } from '@/components/ui/infinite-scroll-footer';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTournaments } from '@/features/tournaments/hooks/use-tournaments';
@@ -247,7 +248,7 @@ export default function CurrentEnrolledUsers() {
                       <td className="px-6 py-3 text-right">
                         {userId ? (
                           <Link 
-                            href={`/users/${userId}`}
+                            href={playerProfileHref(userId)}
                             className="font-semibold tracking-[-0.02em] underline text-[#636363] hover:text-[#083F92] transition-colors"
                           >
                             View Profile

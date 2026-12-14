@@ -1,60 +1,61 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  FileSpreadsheet
-} from 'lucide-react';
-import { SearchInput } from '@/components/ui/search-input';
 import Link from 'next/link';
+import { FileSpreadsheet, UserRound } from 'lucide-react';
 import { PageTransition } from '@/components/animations/page-transition';
-import { InfiniteScrollFooter } from '@/components/ui/infinite-scroll-footer';
-import { Skeleton } from '@/components/ui/skeleton';
+import { CoachBadge } from '@/components/ui/coach-badge';
 import { CountBadge } from '@/components/ui/count-badge';
-import { useInfiniteUsers } from '@/features/users/hooks/use-users';
-import { userService, type EmailVerifiedFilter } from '@/features/users/services/user.service';
 import { EmailVerifiedBadge } from '@/components/ui/email-verified-badge';
 import { EmptyState } from '@/components/ui/empty-state';
-import { UserRound } from 'lucide-react';
-import { useListParams } from '@/hooks/use-list-params';
 import { Highlight } from '@/components/ui/highlight';
-import { MasterPlayerFileButton } from '@/features/users/components/master-player-file-button';
+import { InfiniteScrollFooter } from '@/components/ui/infinite-scroll-footer';
+import { SearchInput } from '@/components/ui/search-input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useListParams } from '@/hooks/use-list-params';
+import { useRowLink } from '@/hooks/use-row-link';
+import { userAccountHref } from '@/features/players/routes';
+import { useInfiniteUsers } from '@/features/users/hooks/use-users';
+import { userService, type AccountRoleFilter, type EmailVerifiedFilter } from '@/features/users/services/user.service';
+import { toast } from '@/lib/toast';
 
-interface UserRow {
-  userId: string;
-  firstName: string;
-  lastName: string;
-  grade: string;
-  team: string;
-  city: string;
-}
+const TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'verified', label: 'Email verified' },
+  { value: 'unverified', label: 'Not verified' },
+] as const;
+
+const ROLE_TABS = [
+  { value: 'all', label: 'Everyone' },
+  { value: 'player', label: 'Parents' },
+  { value: 'coach', label: 'Coaches' },
+] as const;
+
+const COLUMNS = ['Name', 'Email', 'Phone', 'City', 'Players', 'Email Status', 'Joined'];
+
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
 
 export default function Users() {
-  // Page and search live in the URL, so a filtered list survives opening a
-  // user and coming back — and can be bookmarked or shared.
-  const {
-    searchInput: searchQuery,
-    setSearchInput: setSearchQuery,
-    search: debouncedSearchQuery,
-    getFilter,
-    setFilter,
-  } = useListParams();
+  // Search and filter live in the URL, so a filtered list survives opening an
+  // account and coming back.
+  const { searchInput, setSearchInput, search, getFilter, setFilter } = useListParams();
   const [isExporting, setIsExporting] = useState(false);
+  const rowLink = useRowLink();
 
-  // Email verification is optional for parents, so the admin can tell who has
-  // done it and who has not. Kept in the URL like the page and search.
-  const rawVerified = getFilter('emailVerified');
-  const emailVerified: EmailVerifiedFilter =
-    rawVerified === 'verified' || rawVerified === 'unverified' ? rawVerified : 'all';
+  const raw = getFilter('emailVerified');
+  const emailVerified: EmailVerifiedFilter = raw === 'verified' || raw === 'unverified' ? raw : 'all';
 
-  const {
-    data: usersData,
-    isLoading,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteUsers(debouncedSearchQuery, emailVerified);
-  const users = usersData?.pages.flatMap((page) => page.data?.users ?? []) ?? [];
-  const totalItems = usersData?.pages[0]?.data?.pagination?.totalItems;
+  const rawRole = getFilter('role');
+  const role: AccountRoleFilter = rawRole === 'player' || rawRole === 'coach' ? rawRole : 'all';
+
+  const { data, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteUsers(
+    search,
+    emailVerified,
+    role
+  );
+  const users = data?.pages.flatMap((page) => page.data?.users ?? []) ?? [];
+  const totalItems = data?.pages[0]?.data?.pagination?.totalItems;
 
   const handleExport = async () => {
     try {
@@ -63,96 +64,64 @@ export default function Users() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'users.csv';
+      a.download = `users_export_${new Date().toISOString().split('T')[0]}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-    } catch (error) {
-      console.error('Failed to export users:', error);
+    } catch {
+      toast.error('Failed to export users');
     } finally {
       setIsExporting(false);
     }
   };
 
-  // A row is a player — a child. The membership id, grade and name are theirs;
-  // the address comes from the parent account and is shared with any siblings.
-  // The id is issued with a player's first membership, so someone who has only
-  // signed up has none yet. Shown as a dash: a fragment of the database id here
-  // would read as a real member id.
-  const mappedUsers = users.map((user: any) => ({
-    userId: user.membershipId || '—',
-    originalId: user._id, // the player, which is what /users/[id] expects
-    firstName: user.firstName || 'N/A',
-    lastName: user.lastName || 'N/A',
-    grade: user.grade || 'N/A',
-    team: user.team?.name || 'N/A',
-    city: user.account?.address?.city || 'N/A',
-    emailVerified: user.account?.isEmailVerified as boolean | undefined,
-  }));
-
   return (
     <PageTransition>
-      <div data-fit-screen className="flex flex-col gap-3 w-full h-full font-sans select-none">
-
-        {/* Top Header Controls */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full">
-
-          {/* Left Title + Search pill bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 w-full sm:max-w-[680px]">
-            <div className="flex items-center gap-3 shrink-0">
-              <h1 className="font-poppins font-bold sm:text-[30px] text-[28px] sm:leading-[40px] leading-[36px] text-[#083F92] m-0">
+      <div data-fit-screen className="flex h-full w-full flex-col gap-3 font-sans select-none">
+        <div className="flex w-full flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+          <div className="flex w-full flex-col gap-4 sm:max-w-[680px] sm:flex-row sm:items-center sm:gap-6">
+            <div className="flex shrink-0 items-center gap-3">
+              <h1 className="m-0 font-poppins text-[28px] font-bold leading-[36px] text-[#083F92] sm:text-[30px] sm:leading-[40px]">
                 Users
               </h1>
-              <CountBadge count={totalItems} label="user" isLoading={isLoading} filtered={Boolean(debouncedSearchQuery) || emailVerified !== 'all'} />
+              <CountBadge count={totalItems} label="user" isLoading={isLoading} filtered={Boolean(search) || emailVerified !== 'all' || role !== 'all'} />
             </div>
-
-            {/* Search Pill Input */}
             <div className="w-full sm:w-auto">
               <SearchInput
-                value={searchQuery}
-                onChangeValue={setSearchQuery}
-                placeholder="Search by first name, last name or user ID"
+                value={searchInput}
+                onChangeValue={setSearchInput}
+                placeholder="Search by name, club, player or member ID"
               />
             </div>
           </div>
 
-          {/* Right Buttons: Master Player File (WinTD) and Export As CSV */}
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto shrink-0">
-          <MasterPlayerFileButton />
           <button
+            type="button"
             onClick={handleExport}
             disabled={isExporting}
-            className="flex items-center gap-2.5 px-[15px] py-[15px] bg-[#083F92]/10 hover:bg-[#083F92]/15 text-[#000000] rounded-[100px] transition-colors focus:outline-none h-[56px] shrink-0 shadow-sm w-full sm:w-auto justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex h-[56px] w-full shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-[100px] bg-[#083F92]/10 px-[15px] py-[15px] text-[#000000] shadow-sm transition-colors hover:bg-[#083F92]/15 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <div className="w-[42px] h-[42px] bg-[#083F92] rounded-full flex items-center justify-center text-white relative shadow-md">
-              <FileSpreadsheet className="w-5 h-5" />
+            <div className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#083F92] text-white shadow-md">
+              <FileSpreadsheet className="h-5 w-5" />
             </div>
-            <span className="font-poppins font-medium text-[14px] leading-[20px] tracking-[-0.019em] pr-2">
+            <span className="pr-2 font-poppins text-[14px] font-medium leading-[20px] tracking-[-0.019em]">
               {isExporting ? 'Exporting...' : 'Export As CSV'}
             </span>
           </button>
-          </div>
-
         </div>
 
-        {/* Email verification filter */}
-        <div role="tablist" aria-label="Email verification" className="flex w-fit gap-2 rounded-full bg-[#083F92]/10 p-1">
-          {([
-            { value: 'all', label: 'All' },
-            { value: 'verified', label: 'Email verified' },
-            { value: 'unverified', label: 'Not verified' },
-          ] as const).map((tab) => (
+        <div className="flex flex-wrap gap-3">
+        <div role="tablist" aria-label="Account type" className="flex w-fit flex-wrap gap-2 rounded-full bg-[#083F92]/10 p-1">
+          {ROLE_TABS.map((tab) => (
             <button
               key={tab.value}
               type="button"
               role="tab"
-              aria-selected={emailVerified === tab.value}
-              onClick={() => setFilter('emailVerified', tab.value === 'all' ? '' : tab.value)}
+              aria-selected={role === tab.value}
+              onClick={() => setFilter('role', tab.value === 'all' ? '' : tab.value)}
               className={`cursor-pointer rounded-full px-5 py-2 font-poppins text-[13px] font-semibold transition-colors ${
-                emailVerified === tab.value
-                  ? 'bg-[#083F92] text-white shadow-sm'
-                  : 'text-[#083F92] hover:bg-[#083F92]/10'
+                role === tab.value ? 'bg-[#083F92] text-white shadow-sm' : 'text-[#083F92] hover:bg-[#083F92]/10'
               }`}
             >
               {tab.label}
@@ -160,86 +129,99 @@ export default function Users() {
           ))}
         </div>
 
-        {/* Main Table Container Card */}
-        <div className="w-full bg-white border border-[#DADADA] rounded-[24px] shadow-sm flex flex-col justify-between overflow-hidden flex-1 relative min-h-[360px]">
+        <div role="tablist" aria-label="Email verification" className="flex w-fit flex-wrap gap-2 rounded-full bg-[#083F92]/10 p-1">
+          {TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={emailVerified === tab.value}
+              onClick={() => setFilter('emailVerified', tab.value === 'all' ? '' : tab.value)}
+              className={`cursor-pointer rounded-full px-5 py-2 font-poppins text-[13px] font-semibold transition-colors ${
+                emailVerified === tab.value ? 'bg-[#083F92] text-white shadow-sm' : 'text-[#083F92] hover:bg-[#083F92]/10'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        </div>
 
-          {/* Scrollable Table Area */}
-          <div className="overflow-auto w-full flex-1 min-h-0 app-scroll">
+        <div className="relative flex min-h-[360px] w-full flex-1 flex-col overflow-hidden rounded-[24px] border border-[#DADADA] bg-white shadow-sm">
+          <div className="app-scroll min-h-0 w-full flex-1 overflow-auto">
             <table className="w-full border-collapse">
-
-              {/* Table Header */}
               <thead className="sticky top-0 z-10">
-                <tr className="bg-[#083F92] text-white text-left h-[50px] font-poppins font-semibold text-[13px]">
-                  <th className="px-6 py-3 font-semibold w-[100px]">UserId</th>
-                  <th className="px-6 py-3 font-semibold w-[130px]">First Name</th>
-                  <th className="px-6 py-3 font-semibold w-[130px]">Last Name</th>
-                  <th className="px-6 py-3 font-semibold w-[80px]">
-                    Grade
-                  </th>
-                  <th className="px-6 py-3 font-semibold w-[190px]">
-                    Team
-                  </th>
-                  <th className="px-6 py-3 font-semibold w-[140px]">
-                    City
-                  </th>
-                  <th className="px-6 py-3 font-semibold w-[130px]">
-                    Email Status
-                  </th>
-                  <th className="px-6 py-3 font-semibold text-right w-[126px]">Action</th>
+                <tr className="h-[50px] bg-[#083F92] text-left font-poppins text-[13px] font-semibold text-white">
+                  {COLUMNS.map((column) => (
+                    <th key={column} className="px-6 py-3 font-semibold whitespace-nowrap">{column}</th>
+                  ))}
+                  <th className="px-6 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
-
-              {/* Table Body */}
               <tbody>
                 {isLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={`skeleton-${i}`} className="h-[50px] border-b border-[#DADADA]/30 bg-white">
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[80px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[100px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[100px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[40px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[160px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[120px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-5 w-[90px] rounded-full" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[80px] float-right" /></td>
+                  Array.from({ length: 6 }).map((_, row) => (
+                    <tr key={row} className="h-[56px] border-b border-[#DADADA]/30">
+                      {[...COLUMNS, 'Action'].map((column) => (
+                        <td key={column} className="px-6 py-3"><Skeleton className="h-4 w-[90px]" /></td>
+                      ))}
                     </tr>
                   ))
-                ) : mappedUsers.length > 0 ? (
-                  mappedUsers.map((user, index) => {
-                    const isEven = index % 2 !== 0;
+                ) : users.length > 0 ? (
+                  users.map((user, index) => {
+                    const names = user.players.map((player) => player.name).join(', ');
                     return (
                       <tr
-                        key={user.originalId}
-                        className={`h-[50px] border-b border-[#DADADA]/30 font-poppins text-[13px] text-[#636363] ${isEven ? 'bg-[#083F92]/10' : 'bg-white'
-                          }`}
+                        key={user._id}
+                        {...rowLink(userAccountHref(user._id))}
+                        className={`h-[56px] cursor-pointer transition-colors hover:bg-[#083F92]/15 border-b border-[#DADADA]/30 font-poppins text-[13px] text-[#636363] ${
+                          index % 2 !== 0 ? 'bg-[#083F92]/10' : 'bg-white'
+                        }`}
                       >
-                        <td className="px-6 py-3 font-semibold text-nowrap">
-                          <Highlight text={user.userId} query={debouncedSearchQuery} />
+                        <td className="max-w-[220px] px-6 py-3" title={user.name}>
+                          <span className="flex items-center gap-2">
+                            <span className="truncate font-semibold">
+                              <Highlight text={user.name} query={search} />
+                            </span>
+                            {user.role === 'coach' && <CoachBadge />}
+                          </span>
+                          {user.clubName && (
+                            <span className="block truncate text-[11px] text-[#8C8C8C]">
+                              <Highlight text={user.clubName} query={search} />
+                            </span>
+                          )}
                         </td>
-                        <td className={`max-w-[130px] truncate px-6 py-3 ${isEven ? 'font-bold' : 'font-semibold'}`} title={user.firstName}>
-                          <Highlight text={user.firstName} query={debouncedSearchQuery} />
+                        <td className="max-w-[220px] truncate px-6 py-3 font-semibold" title={user.email}>
+                          <Highlight text={user.email} query={search} />
                         </td>
-                        <td className={`max-w-[130px] truncate px-6 py-3 ${isEven ? 'font-bold' : 'font-semibold'}`} title={user.lastName}>
-                          <Highlight text={user.lastName} query={debouncedSearchQuery} />
+                        <td className="px-6 py-3 font-semibold whitespace-nowrap">{user.phone || '—'}</td>
+                        <td className="max-w-[140px] truncate px-6 py-3 font-semibold" title={user.city ?? undefined}>
+                          {user.city || '—'}
                         </td>
-                        <td className={`px-6 py-3 ${isEven ? 'font-bold' : 'font-semibold'}`}>
-                          {user.grade}
-                        </td>
-                        <td className="max-w-[230px] truncate px-6 py-3 font-semibold tracking-[-0.02em]" title={user.team}>{user.team}</td>
-                        <td className="px-6 py-3 font-semibold tracking-[-0.02em] max-w-[150px]">
-                          <div className="line-clamp-2 break-words [overflow-wrap:anywhere]" title={user.city}>
-                            {user.city}
-                          </div>
+                        <td className="max-w-[240px] px-6 py-3">
+                          {user.players.length > 0 ? (
+                            <>
+                              <span className="block truncate font-semibold" title={names}>
+                                <Highlight text={names} query={search} />
+                              </span>
+                              <span className="block text-[11px] text-[#8C8C8C]">
+                                {user.activeMemberCount} of {user.players.length} with an active membership
+                              </span>
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td className="px-6 py-3">
-                          <EmailVerifiedBadge verified={user.emailVerified} />
+                          <EmailVerifiedBadge verified={user.isEmailVerified} />
                         </td>
+                        <td className="px-6 py-3 font-semibold whitespace-nowrap">{formatDate(user.createdAt)}</td>
                         <td className="px-6 py-3 text-right">
                           <Link
-                            href={`/users/${user.originalId}`}
-                            className="font-semibold underline hover:opacity-80 transition-opacity tracking-[-0.02em] whitespace-nowrap"
+                            href={userAccountHref(user._id)}
+                            className="font-semibold tracking-[-0.02em] whitespace-nowrap underline transition-opacity hover:opacity-80"
                           >
-                            View Profile
+                            View Details
                           </Link>
                         </td>
                       </tr>
@@ -247,32 +229,28 @@ export default function Users() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={COLUMNS.length + 1}>
                       <EmptyState
                         icon={UserRound}
-                        title="No users found"
-                        description="Try a different search or filter, or clear them to see everyone."
+                        title={isError ? 'Could not load users' : 'No users found'}
+                        description={isError ? 'Refresh the page to try again.' : 'Try a different search or filter.'}
                       />
                     </td>
                   </tr>
                 )}
               </tbody>
-
             </table>
             {!isLoading && (
-            <InfiniteScrollFooter
-            hasNextPage={Boolean(hasNextPage)}
-            isFetchingNextPage={isFetchingNextPage}
-            fetchNextPage={fetchNextPage}
-            itemCount={mappedUsers.length}
-            label="user"
-            />
+              <InfiniteScrollFooter
+                hasNextPage={Boolean(hasNextPage)}
+                isFetchingNextPage={isFetchingNextPage}
+                fetchNextPage={fetchNextPage}
+                itemCount={users.length}
+                label="user"
+              />
             )}
           </div>
-
-
         </div>
-
       </div>
     </PageTransition>
   );

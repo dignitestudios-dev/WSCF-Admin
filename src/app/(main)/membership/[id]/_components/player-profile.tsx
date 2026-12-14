@@ -21,11 +21,12 @@ import {
 } from 'lucide-react';
 import { PageTransition } from '@/components/animations/page-transition';
 import Link from 'next/link';
-import { useUserDetails, useDeactivateUser, useActivateUser } from '@/features/users/hooks/use-users';
-import { EditUserDialog } from '@/features/users/components/edit-user-dialog';
+import { usePlayer, useDeactivatePlayer, useActivatePlayer } from '@/features/players/hooks/use-players';
+import { userAccountHref } from '@/features/players/routes';
+import { EditPlayerDialog } from '@/features/players/components/edit-player-dialog';
 import { EditPlayerRatingDialog } from '@/features/ratings/components/edit-player-rating-dialog';
-import { EditPlayerSigmaDialog } from '@/features/users/components/edit-player-sigma-dialog';
-import { AssignTeamDialog } from '@/features/users/components/assign-team-dialog';
+import { EditPlayerSigmaDialog } from '@/features/players/components/edit-player-sigma-dialog';
+import { AssignTeamDialog } from '@/features/players/components/assign-team-dialog';
 import { teamLabel } from '@/features/teams/services/team.service';
 import { toast } from '@/lib/toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,16 +38,7 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { EmailVerifiedBadge } from '@/components/ui/email-verified-badge';
 import { ResultDocumentLinks } from '@/features/results/components/result-document-links';
 
-interface TournamentItem {
-  id: number;
-  title: string;
-  location: string;
-  date: string;
-  price: string;
-  status: 'Upcoming' | 'Completed';
-}
-
-export default function UserProfile() {
+export default function PlayerProfile() {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -67,13 +59,10 @@ export default function UserProfile() {
 
   const historyList = historyData?.pages.flatMap((page) => page.data?.history ?? []) ?? [];
 
-  const { data, isLoading } = useUserDetails(id);
-  // Resolved below once the row loads: deactivation applies to the account,
-  // which means every sibling on it.
-  // Barring is per player, so both actions target the player this page is
-  // about. Their siblings and the parent's sign-in are untouched.
-  const { mutate: deactivateUser, isPending: isDeactivating } = useDeactivateUser(id, id);
-  const { mutate: activateUser, isPending: isActivating } = useActivateUser(id, id);
+  const { data: profile, isLoading } = usePlayer(id);
+  // Barring is per player: siblings and the parent's sign-in are untouched.
+  const { mutate: deactivatePlayer, isPending: isDeactivating } = useDeactivatePlayer(id);
+  const { mutate: activatePlayer, isPending: isActivating } = useActivatePlayer(id);
   const [showStatusConfirm, setShowStatusConfirm] = useState(false);
   const [deactivationReason, setDeactivationReason] = useState("");
 
@@ -84,30 +73,26 @@ export default function UserProfile() {
         toast.error('Please provide a reason for deactivation');
         return;
       }
-      deactivateUser(deactivationReason, {
+      deactivatePlayer(deactivationReason, {
         onSuccess: () => {
-          toast.success('User deactivated successfully');
+          toast.success('Player deactivated successfully');
           setShowStatusConfirm(false);
           setDeactivationReason("");
         },
       });
     } else {
-      activateUser(undefined, {
+      activatePlayer(undefined, {
         onSuccess: () => {
-          toast.success('User activated successfully');
+          toast.success('Player activated successfully');
           setShowStatusConfirm(false);
         },
       });
     }
   };
-  const apiData = data?.data;
+  // The page is about one child. The account underneath is their parent's, and
+  // that is where the address, email and guardian details live.
+  const account = profile?.account ?? null;
 
-  // The page is about one player — a child. The account underneath is their
-  // parent's, and that is where the address, email and guardian details live.
-  const profile = apiData?.player ?? apiData?.playerProfile;
-  const account = apiData?.user ?? profile?.account ?? null;
-
-  // Deactivation lives on the player now, not on the account they belong to.
   const playerStatus = profile?.status ?? 'active';
 
   // Edit rating is only allowed once the player has passed/cleared rating assignment
@@ -120,7 +105,7 @@ export default function UserProfile() {
     name: profile?.name || "Loading...",
     email: account?.email || "...",
     // Optional for parents: unverified is a normal, working account.
-    emailVerified: (account as { isEmailVerified?: boolean } | null)?.isEmailVerified,
+    emailVerified: account?.isEmailVerified,
     // Issued with the player's first membership; none until then. Never a
     // fragment of the database id, which would read as a real member id.
     userId: profile?.membershipId || (profile ? "Not assigned" : "..."),
@@ -140,8 +125,6 @@ export default function UserProfile() {
       email: account?.parents?.mother?.email || account?.parents?.father?.email || account?.email || "N/A"
     }
   };
-
-  // Remove mock userTournaments
 
   return (
     <PageTransition>
@@ -462,9 +445,19 @@ export default function UserProfile() {
 
                 {/* Parent/Guardian Details Section */}
                 <div className="flex flex-col gap-4 w-full">
-                  <h3 className="font-poppins font-medium text-[24px] leading-[32px] text-[#292D32] m-0">
-                    Parent/Guardian Detail
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-poppins font-medium text-[24px] leading-[32px] text-[#292D32] m-0">
+                      {account?.role === 'coach' ? 'Coach Detail' : 'Parent/Guardian Detail'}
+                    </h3>
+                    {account && (
+                      <Link
+                        href={userAccountHref(account._id)}
+                        className="font-poppins text-[13px] font-semibold text-[#083F92] underline transition-opacity hover:opacity-80"
+                      >
+                        {account.role === 'coach' ? 'View coach account' : 'View parent account'}
+                      </Link>
+                    )}
+                  </div>
 
                   {/* Details stats block */}
                   <div className="flex flex-wrap items-center gap-6 w-full mt-2">
@@ -631,11 +624,11 @@ export default function UserProfile() {
 
       </div>
 
-      <EditUserDialog
+      <EditPlayerDialog
         open={showEditDialog}
         onOpenChange={setShowEditDialog}
-        userId={id}
-        initialData={data?.data || null}
+        playerId={id}
+        player={profile ?? null}
       />
 
       <EditPlayerRatingDialog
@@ -668,7 +661,7 @@ export default function UserProfile() {
           setShowStatusConfirm(open);
           if (!open) setDeactivationReason("");
         }}
-        title={playerStatus === 'active' ? 'Deactivate User' : 'Activate User'}
+        title={playerStatus === 'active' ? 'Deactivate Player' : 'Activate Player'}
         description={
           playerStatus === 'active'
             ? `Are you sure you want to deactivate ${userData.name}? They will not be able to join tournaments.`

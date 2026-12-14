@@ -1,7 +1,7 @@
 'use client';
 
-import UserProfile from "./_components/user-profile";
+import PlayerProfile from "./_components/player-profile";
 
-export default function UserProfilePage() {
-  return <UserProfile />;
+export default function PlayerProfilePage() {
+  return <PlayerProfile />;
 }

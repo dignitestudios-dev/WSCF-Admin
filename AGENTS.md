@@ -103,6 +103,15 @@ OTP countdown `otp-timer-expires`.
 - Read `node_modules/next/dist/docs/` before relying on remembered Next APIs;
   this version differs from most training data.
 
+### Users are parents, members are players
+
+- `/users` and `/users/{accountId}` (`features/users`) show **parent accounts**: the
+  account holder, the second parent or guardian, and their players.
+- `/membership` and `/membership/{playerId}` (`features/memberships`,
+  `features/players`) show **players**. Every "View Profile" link is
+  `playerProfileHref(playerId)` from `features/players/routes.ts`.
+- After changing a player, call `invalidatePlayerQueries(queryClient)`.
+
 ## Backend integration
 
 Base URL + `/…`, all admin endpoints. Current surface in use:
@@ -112,7 +121,8 @@ Base URL + `/…`, all admin endpoints. Current surface in use:
 | auth | `/auth/admin/signin`, `/forgot-password`, `/verify-otp`, `/reset-password`, `/logout` |
 | dashboard | `/dashboard/kpis` |
 | tournaments | `/tournament`, `/tournament/{id}`, `/tournament/{id}/participants`, `…/participants/export`, `/tournament/user-history/{userId}` |
-| users | `/user`, `/user/{id}`, `/user/{id}/activate`, `/user/{id}/deactivate`, `/user/export` |
+| users (parent accounts) | `/user`, `/user/{id}`, `/user/export` |
+| players | `/player/{id}` (GET, PUT), `/player/{id}/activate`, `/player/{id}/deactivate`, `/player/master-file…`, `/player/rating-requests`, `/player/children/{id}/rating` |
 | teams | `/team`, `/team/{id}`, `/team/{teamId}/members` (GET list, POST add, DELETE bulk remove), `/team/{teamId}/members/{userId}` |
 | membership | `/membership/admin/all`, `/membership/admin/export` |
 | notifications | `/notification/send-bulk`, `/notification/send-individual` |

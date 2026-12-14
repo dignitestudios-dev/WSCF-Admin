@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { 
-  FileSpreadsheet, 
-  Check
+  FileSpreadsheet,
+  IdCard
 } from 'lucide-react';
 import { SearchInput } from '@/components/ui/search-input';
 import Link from 'next/link';
@@ -19,47 +19,48 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useListParams } from '@/hooks/use-list-params';
+import { useRowLink } from '@/hooks/use-row-link';
 import { Highlight } from '@/components/ui/highlight';
+import { EmptyState } from '@/components/ui/empty-state';
+import { MasterPlayerFileButton } from '@/features/players/components/master-player-file-button';
+import { playerProfileHref, userAccountHref } from '@/features/players/routes';
+import type { MembershipUser } from '@/features/memberships/services/membership.service';
 
 const notificationSchema = z.object({
   message: z.string().min(4, "Notification text must be at least 4 characters").max(200, "Notification text must not exceed 200 characters"),
 });
 type NotificationFormData = z.infer<typeof notificationSchema>;
 
-interface Member {
-  userId: string;
-  /** The player this membership belongs to: who a notification is about. */
-  playerProfileId: string;
-  name: string;
-  purchaseDate: string;
-  /** How this period was paid. Admin-only: parents are never told. */
-  paymentSource?: 'paypal' | 'coupon';
-  organization?: { _id: string; name: string } | null;
-  status: {
-    type: 'active' | 'warning' | 'expired';
-    text: string;
-    daysLeft?: number;
-  };
-  lastActive: string;
-  lastActiveDays: number; // For sorting
-}
+const TABS = [
+  { value: '', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'expired', label: 'Expired' },
+] as const;
+
+const COLUMNS = ['Member ID', 'Player', 'Grade', 'Team', 'Rating', 'Parent', 'Purchase Date', 'Status', 'Payment'];
+
+const ratingLabel = (member: MembershipUser) =>
+  member.ratingStatus === 'unrated' ? 'Unrated' : member.ratingStatus === 'pending' ? 'Pending' : member.rating;
 
 export default function Membership() {
   const {
     searchInput: searchQuery,
     setSearchInput: setSearchQuery,
     search: debouncedSearchQuery,
+    getFilter,
+    setFilter,
   } = useListParams();
-  const [sortField, setSortField] = useState<'status' | 'lastActive' | null>(null);
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  
+  const rawStatus = getFilter('status');
+  const status = rawStatus === 'active' || rawStatus === 'expired' ? rawStatus : undefined;
+  const rowLink = useRowLink();
+
   const {
     data: membershipsData,
     isLoading,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useInfiniteMemberships(debouncedSearchQuery);
+  } = useInfiniteMemberships(debouncedSearchQuery, status);
   const members = membershipsData?.pages.flatMap((page) => page.data ?? []) ?? [];
   const totalItems = membershipsData?.pages[0]?.pagination?.totalItems;
 
@@ -85,7 +86,7 @@ export default function Membership() {
   const { mutateAsync: sendIndividualNotification, isPending: isSendingNotification } = useSendIndividualNotification();
 
   // Send Notification modal state
-  const [notifyingMember, setNotifyingMember] = useState<any>(null);
+  const [notifyingMember, setNotifyingMember] = useState<MembershipUser | null>(null);
 
   const {
     register,
@@ -101,6 +102,7 @@ export default function Membership() {
   const messageValue = watch('message');
 
   const onNotifySubmit = async (data: NotificationFormData) => {
+    if (!notifyingMember) return;
     try {
       await sendIndividualNotification({
         // The player's id, not the parent's: a membership belongs to one child, so
@@ -117,32 +119,6 @@ export default function Membership() {
     }
   };
 
-  // Sorting
-  const sortedMembers = useMemo(() => {
-    if (!sortField) return members;
-
-    return [...members].sort((a, b) => {
-      let comparison = 0;
-      if (sortField === 'status') {
-        comparison = (a.status || '').localeCompare(b.status || '');
-      }
-
-      return sortDirection === 'asc' ? comparison : -comparison;
-    });
-  }, [members, sortField, sortDirection]);
-
-  // Use sortedMembers for display directly
-  const displayedMembers = sortedMembers;
-
-  const handleSort = (field: 'status' | 'lastActive') => {
-    if (sortField === field) {
-      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
   return (
     <PageTransition>
       <div data-fit-screen className="flex flex-col gap-3 w-full h-full font-sans select-none">
@@ -154,16 +130,16 @@ export default function Membership() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 w-full sm:max-w-[700px]">
             <div className="flex flex-col shrink-0">
               <h1 className="font-poppins font-bold sm:text-[30px] text-[28px] sm:leading-[40px] leading-[36px] text-[#083F92] m-0">
-                Membership
+                Members
               </h1>
               <p className="font-poppins font-medium text-[12px] leading-[18px] text-[#787878] m-0">
-                Every Membership will Expire on 31st August
+                Every membership expires on 31st August
               </p>
               <CountBadge
                 count={totalItems}
-                label="membership"
+                label="member"
                 isLoading={isLoading}
-                filtered={Boolean(debouncedSearchQuery)}
+                filtered={Boolean(debouncedSearchQuery) || Boolean(status)}
                 className="mt-1.5 self-start"
               />
             </div>
@@ -173,14 +149,14 @@ export default function Membership() {
               <SearchInput 
                 value={searchQuery} 
                 onChangeValue={setSearchQuery} 
-                placeholder="Search by name, member ID or parent name"
-                disabled={isLoading}
-                containerClassName={isLoading ? 'opacity-50 pointer-events-none' : ''}
+                placeholder="Search by player, member ID or parent"
               />
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
+            <MasterPlayerFileButton />
+
             {/* Export CSV Button */}
             <button 
               onClick={handleExport}
@@ -197,6 +173,23 @@ export default function Membership() {
           </div>
         </div>
 
+        <div role="tablist" aria-label="Membership status" className="flex w-fit flex-wrap gap-2 rounded-full bg-[#083F92]/10 p-1">
+          {TABS.map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={(status ?? '') === tab.value}
+              onClick={() => setFilter('status', tab.value)}
+              className={`cursor-pointer rounded-full px-5 py-2 font-poppins text-[13px] font-semibold transition-colors ${
+                (status ?? '') === tab.value ? 'bg-[#083F92] text-white shadow-sm' : 'text-[#083F92] hover:bg-[#083F92]/10'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         {/* Table Main Container */}
         <div className="w-full bg-white border border-[#DADADA] rounded-[24px] shadow-sm flex flex-col overflow-hidden flex-1 min-h-[360px]">
           
@@ -207,106 +200,111 @@ export default function Membership() {
               {/* Table Header */}
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#083F92] text-white text-left h-[50px] font-poppins font-semibold text-[13px]">
-                  <th className="px-6 py-3 font-semibold w-[120px]">UserId</th>
-                  <th className="px-6 py-3 font-semibold w-[200px]">Member Name</th>
-                  <th className="px-6 py-3 font-semibold w-[180px]">Purchase Date</th>
-                  
-                  <th className="px-6 py-3 font-semibold w-[200px]">Membership Status</th>
-                  <th className="px-6 py-3 font-semibold w-[200px]">Payment</th>
-
-                  <th className="px-6 py-3 font-semibold text-right w-[150px]">Action</th>
+                  {COLUMNS.map((column) => (
+                    <th key={column} className="px-4 py-3 font-semibold whitespace-nowrap">{column}</th>
+                  ))}
+                  <th className="px-4 py-3 font-semibold text-right">Action</th>
                 </tr>
               </thead>
 
-              {/* Table Body */}
               <tbody>
                 {isLoading ? (
-                  Array.from({ length: 5 }).map((_, idx) => (
-                    <tr key={idx} className="h-[68px] border-b border-[#EEEEEE] bg-white">
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[100px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[150px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[120px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[100px]" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-5 w-[110px] rounded-full" /></td>
-                      <td className="px-6 py-3"><Skeleton className="h-4 w-[100px] float-right" /></td>
+                  Array.from({ length: 6 }).map((_, idx) => (
+                    <tr key={idx} className="h-[60px] border-b border-[#EEEEEE] bg-white">
+                      {[...COLUMNS, 'Action'].map((column) => (
+                        <td key={column} className="px-4 py-3"><Skeleton className="h-4 w-[70px]" /></td>
+                      ))}
                     </tr>
                   ))
-                ) : displayedMembers.length > 0 ? (
-                  displayedMembers.map((member: any, idx: number) => {
-                    const isAltRow = idx % 2 === 1;
-                    const isExpired = member.status === 'expired';
-                    const displayStatus = member.status === 'active' ? '🟢 Active' : member.status === 'expired' ? '🔴 Expired' : `🟡 ${member.status}`;
-                    const displayDate = member.purchaseDate ? new Date(member.purchaseDate).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '';
-
-                    return (
-                      <tr 
-                        key={member._id} 
-                        className={`h-[68px] border-b border-[#EEEEEE] last:border-b-0 font-poppins font-semibold text-[13px] text-[#636363] transition-colors ${
-                          isAltRow ? 'bg-[#F4F4F4]' : 'bg-white'
-                        }`}
-                      >
-                        <td className="px-6 py-3 font-semibold select-text">
-                          <Highlight text={member.membershipId} query={debouncedSearchQuery} />
-                        </td>
-                        <td className="px-6 py-3 font-bold text-[#636363] select-text max-w-[200px] truncate" title={member.name}>
+                ) : members.length > 0 ? (
+                  members.map((member, idx) => (
+                    <tr
+                      key={member._id}
+                      {...rowLink(playerProfileHref(member.playerProfileId))}
+                      className={`h-[60px] cursor-pointer transition-colors hover:bg-[#083F92]/10 border-b border-[#EEEEEE] last:border-b-0 font-poppins font-semibold text-[13px] text-[#636363] ${
+                        idx % 2 === 1 ? 'bg-[#F4F4F4]' : 'bg-white'
+                      }`}
+                    >
+                      <td className="px-4 py-3 select-text whitespace-nowrap">
+                        <Highlight text={member.membershipId} query={debouncedSearchQuery} />
+                      </td>
+                      <td className="px-4 py-3 font-bold select-text max-w-[180px]">
+                        <span className="block truncate" title={member.name}>
                           <Highlight text={member.name} query={debouncedSearchQuery} />
-                        </td>
-                        <td className="px-6 py-3 font-semibold text-[#636363] select-text">{displayDate}</td>
-                        <td className="px-6 py-3 font-semibold select-text">{displayStatus}</td>
-                        <td className="px-6 py-3">
-                          {/* Two badges, so the two ways a membership gets paid
-                              are told apart at a glance. A coupon one names the
-                              organization and opens its billing page. */}
-                          {member.paymentSource === 'coupon' && member.organization ? (
-                            <Link
-                              href={`/coupons/${member.organization._id}`}
-                              title={`Paid by coupon: ${member.organization.name}`}
-                              className="inline-flex max-w-[180px] items-center rounded-full bg-[#FFF4E5] px-2.5 py-0.5 text-[11px] font-semibold text-[#B54708] transition-opacity hover:opacity-80"
+                        </span>
+                        {member.playerStatus === 'inactive' && (
+                          <span className="rounded-full bg-[#CE2D32]/10 px-2 py-0.5 text-[10px] text-[#CE2D32]">Inactive</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">{member.grade ?? '—'}</td>
+                      <td className="px-4 py-3 max-w-[180px] truncate" title={member.team?.name}>{member.team?.name ?? '—'}</td>
+                      <td className="px-4 py-3 text-[#083F92] tabular-nums">{ratingLabel(member)}</td>
+                      <td className="px-4 py-3 max-w-[160px] truncate" title={member.parentName}>
+                        {member.userId ? (
+                          <Link href={userAccountHref(member.userId)} className="underline transition-colors hover:text-[#083F92]">
+                            <Highlight text={member.parentName} query={debouncedSearchQuery} />
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {new Date(member.purchaseDate).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] capitalize ${
+                            member.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-[#CE2D32]/10 text-[#CE2D32]'
+                          }`}
+                        >
+                          {member.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {/* A coupon payment names the organization and opens its billing page. */}
+                        {member.paymentSource === 'coupon' && member.organization ? (
+                          <Link
+                            href={`/coupons/${member.organization._id}`}
+                            title={`Paid by coupon: ${member.organization.name}`}
+                            className="inline-flex max-w-[160px] items-center rounded-full bg-[#FFF4E5] px-2.5 py-0.5 text-[11px] text-[#B54708] transition-opacity hover:opacity-80"
+                          >
+                            <span className="truncate">Coupon · {member.organization.name}</span>
+                          </Link>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-[#E7F6EC] px-2.5 py-0.5 text-[11px] text-[#036B26]">
+                            Paid
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <Link
+                          href={playerProfileHref(member.playerProfileId)}
+                          className="underline transition-colors hover:text-[#083F92]"
+                        >
+                          View Profile
+                        </Link>
+                        {member.status === 'active' && (
+                          <>
+                            <span className="px-1.5">|</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotifyingMember(member);
+                                reset({ message: '' });
+                              }}
+                              className="cursor-pointer underline transition-colors hover:text-[#083F92]"
                             >
-                              <span className="truncate">Coupon · {member.organization.name}</span>
-                            </Link>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full bg-[#E7F6EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#036B26]">
-                              Paid
-                            </span>
-                          )}
-                        </td>
-                        
-                        <td className="px-6 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Link 
-                              // A membership belongs to a player, and the
-                              // profile page is keyed on the player.
-                              href={`/users/${member.playerProfileId}`}
-                              className="font-semibold tracking-[-0.02em] underline text-[#636363] hover:text-[#083F92] transition-colors"
-                            >
-                              View Profile
-                            </Link>
-                            <span className="text-[#636363]">|</span>
-                            {isExpired ? (
-                              <div className="w-[24px] h-[24px] rounded-full bg-[#083F92] flex items-center justify-center text-white shrink-0 ml-1 shadow-sm">
-                                <Check className="w-3.5 h-3.5" />
-                              </div>
-                            ) : (
-                              <button 
-                                onClick={() => {
-                                  setNotifyingMember(member);
-                                  reset({ message: '' });
-                                }}
-                                className="font-semibold tracking-[-0.02em] underline text-[#636363] hover:text-[#083F92] transition-colors"
-                              >
-                                Notify
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
+                              Notify
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-[#787878] font-poppins">
-                      No membership records found matching your search.
+                    <td colSpan={COLUMNS.length + 1}>
+                      <EmptyState icon={IdCard} title="No members found" description="Try a different search or tab." />
                     </td>
                   </tr>
                 )}

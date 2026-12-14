@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { teamService } from '@/features/teams/services/team.service';
-import { userService, type MasterFileFilters } from '@/features/users/services/user.service';
+import { playerService, type MasterFileFilters } from '../services/player.service';
 import { toast } from '@/lib/toast';
 
 const EMPTY_FILTERS: MasterFileFilters = {
@@ -73,7 +73,7 @@ export function MasterPlayerFileDialog({ open, onOpenChange }: MasterPlayerFileD
     if (isPreparing || gradeError || ratingError) return;
     try {
       setIsPreparing(true);
-      const blob = await userService.exportMasterPlayerFile(filters);
+      const blob = await playerService.exportMasterPlayerFile(filters);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

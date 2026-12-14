@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Check, ChevronsUpDown, Loader2, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
-import { useUsers } from '@/features/users/hooks/use-users';
+import { useMemberships } from '@/features/memberships/hooks/use-memberships';
 import { useDebounce } from '@/hooks/use-debounce';
 import { cn } from '@/lib/utils';
 import { MAX_MEMBERS_PER_REQUEST } from '../services/team.service';
@@ -51,9 +51,9 @@ export function MemberPicker({
     setPage(1);
   };
 
-  const { data, isFetching } = useUsers(page, 10, debouncedSearch);
-  const users = data?.data?.users || [];
-  const totalPages = data?.data?.pagination?.totalPages || 1;
+  const { data, isFetching } = useMemberships(page, 10, debouncedSearch, 'active');
+  const members = data?.data ?? [];
+  const totalPages = data?.pagination?.totalPages || 1;
 
   const selectedIds = new Set(selected.map((member) => member.id));
   const excluded = new Set(excludedIds);
@@ -126,49 +126,35 @@ export function MemberPicker({
                   <Loader2 className="h-4 w-4 animate-spin text-[#083F92]" />
                   Loading...
                 </div>
-              ) : users.length === 0 ? (
+              ) : members.length === 0 ? (
                 <div className="py-6 text-center font-poppins text-sm text-[#565656]">
                   No player found.
                 </div>
               ) : (
-                users.map(
-                  (user: {
-                    _id: string;
-                    firstName?: string;
-                    lastName?: string;
-                    name?: string;
-                    membershipId?: string;
-                    grade?: string;
-                    email?: string;
-                    status?: string;
-                  }) => {
-                  // A row is a player — a child. Siblings share a surname and
-                  // their parent's email, so the grade and membership id are
-                  // what actually tell two of them apart.
-                  const name =
-                    user.name ||
-                    [user.firstName, user.lastName].filter(Boolean).join(' ') ||
-                    'Unnamed';
+                members.map((member) => {
+                  // Siblings share a surname and a parent, so the grade and
+                  // member ID are what tell two of them apart.
+                  const id = member.playerProfileId;
+                  const name = member.name;
                   const details = [
-                    user.grade ? `Grade ${user.grade}` : null,
-                    user.membershipId,
-                    user.email,
+                    member.grade ? `Grade ${member.grade}` : null,
+                    member.membershipId,
+                    member.parentName,
                   ]
                     .filter(Boolean)
                     .join(' · ');
-                  const isSelected = selectedIds.has(user._id);
-                  const isOnTeam =
-                    excluded.has(user._id);
+                  const isSelected = selectedIds.has(id);
+                  const isOnTeam = excluded.has(id);
                   // The API rejects players whose account is deactivated, so
                   // block them here rather than letting the batch come back
                   // with a failure.
-                  const isInactive = user.status !== undefined && user.status !== 'active';
+                  const isInactive = member.playerStatus !== 'active';
                   const isBlocked = isOnTeam || isInactive || (isFull && !isSelected);
 
                   return (
                     <div
-                      key={user._id}
-                      onClick={() => !isBlocked && toggle(user._id, name)}
+                      key={id}
+                      onClick={() => !isBlocked && toggle(id, name)}
                       className={cn(
                         'relative mb-1 flex select-none items-center rounded-[8px] px-3 py-2 font-poppins text-sm outline-none transition-colors last:mb-0',
                         isBlocked
@@ -197,8 +183,7 @@ export function MemberPicker({
                       ) : null}
                     </div>
                   );
-                  },
-                )
+                })
               )}
             </div>
 

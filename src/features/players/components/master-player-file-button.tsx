@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
-import { MasterPlayerFileDialog } from '@/features/users/components/master-player-file-dialog';
+import { MasterPlayerFileDialog } from '@/features/players/components/master-player-file-dialog';
 
 /**
  * Opens the Master Player File dialog, where the admin picks any filters and

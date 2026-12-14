@@ -47,7 +47,7 @@ export function Sidebar({ onClose }: SidebarProps) {
     // Current Enrolled Users is hidden from navigation but the route and its
     // component are intentionally kept — reachable directly at
     // /current-enrolled-users if it is ever needed again.
-    { name: 'Membership', href: '/membership', icon: CreditCard },
+    { name: 'Members', href: '/membership', icon: CreditCard },
     { name: 'Coupons & Organizations', href: '/coupons', icon: TicketPercent },
     { name: 'Result Uploader', href: '/result-uploader', icon: Upload },
   ];

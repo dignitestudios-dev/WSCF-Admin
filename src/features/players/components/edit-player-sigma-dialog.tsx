@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/lib/toast';
-import { useUpdateUser } from '../hooks/use-users';
+import { useUpdatePlayer } from '../hooks/use-players';
 
 // Matches the limit the API enforces.
 const SIGMA_MAX_LENGTH = 30;
@@ -46,7 +46,7 @@ function SigmaForm({
 }: Omit<EditPlayerSigmaDialogProps, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const saved = (currentSigma ?? '').trim();
   const [sigma, setSigma] = useState(saved);
-  const { mutateAsync: updateUser, isPending } = useUpdateUser(playerId);
+  const { mutateAsync: updatePlayer, isPending } = useUpdatePlayer(playerId);
 
   const unchanged = sigma.trim() === saved;
 
@@ -55,7 +55,7 @@ function SigmaForm({
     if (unchanged) return;
 
     try {
-      await updateUser({ sigma: sigma.trim() });
+      await updatePlayer({ sigma: sigma.trim() });
       toast.success(sigma.trim() ? 'Sigma updated successfully' : 'Sigma cleared');
       onClose();
     } catch (error) {

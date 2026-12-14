@@ -1,110 +1,37 @@
+/**
+ * A "user" is a parent or coach account: one login, one billing identity. Their
+ * players are in `features/players`.
+ */
 import { axiosInstance } from '@/lib/axios';
-
-/** Optional filters for the Master Player File. Empty string = not applied. */
-export interface MasterFileFilters {
-  gradeMin?: string;
-  gradeMax?: string;
-  ratingMin?: string;
-  ratingMax?: string;
-  /** A team id, or 'none' for players on no team. */
-  team?: string;
-  rated?: '' | 'rated' | 'unrated';
-}
-
-/**
- * The account behind a player: the parent.
- *
- * Siblings share one of these, so its email, address, guardian details and
- * status apply to every player on it — deactivating hits all of them.
- */
-export interface User {
-  _id: string;
-  name: string;
-  email: string;
-  phone?: string | null;
-  role: string;
-  status: string;
-  createdAt: string;
-  address?: {
-    city?: string | null;
-    streetAddress?: string | null;
-    zipCode?: number | null;
-  };
-  parents?: {
-    father?: ParentDetails;
-    mother?: ParentDetails;
-  };
-}
-
-/**
- * A row from GET /user.
- *
- * A user in this panel is a player, and a player is a child: `_id` is the
- * player profile, and every action that targets a player takes it. Email,
- * status and address come from `account` — the parent — and are mirrored at
- * the top level for the columns that already read them there.
- */
-export interface UserListItem {
-  _id: string;
-  firstName: string;
-  lastName: string;
-  name: string;
-  membershipId?: string;
-  grade?: string;
-  gender?: string;
-  dob?: string;
-  rating?: number;
-  ratingStatus?: 'pending' | 'assigned' | 'unrated';
-  ratingAssignedAt?: string | null;
-  createdAt: string;
-
-  /** The parent account. Deactivation and email target this, not the player. */
-  account?: {
-    _id: string;
-    name: string;
-    email: string;
-    phone?: string | null;
-    status: string;
-    /**
-     * Whether the parent has confirmed their email. Optional for parents, so
-     * an unverified account is a normal, working account.
-     */
-    isEmailVerified?: boolean;
-    address?: {
-      city?: string | null;
-      streetAddress?: string | null;
-      zipCode?: number | null;
-    };
-    parents?: {
-      father?: ParentDetails;
-      mother?: ParentDetails;
-    };
-  } | null;
-
-  email: string | null;
-  status: string | null;
-
-  /** `name` is what to show: the team's name, or its code when it has none. */
-  team?: {
-    _id: string;
-    name: string;
-    code?: string | null;
-  } | null;
-  membership?: {
-    _id: string;
-    status: string;
-    currentPeriodEnd?: string;
-  } | null;
-}
 
 /** Narrows the users list by whether the parent has confirmed their email. */
 export type EmailVerifiedFilter = 'all' | 'verified' | 'unverified';
+
+/** "player" is what the API calls a parent account. */
+export type AccountRole = 'player' | 'coach';
+
+export type AccountRoleFilter = 'all' | AccountRole;
+
+/** A row of GET /user. */
+export interface UserListItem {
+  _id: string;
+  role: AccountRole;
+  clubName: string | null;
+  name: string;
+  email: string;
+  isEmailVerified: boolean;
+  phone: string | null;
+  city: string | null;
+  createdAt: string;
+  players: { _id: string; name: string }[];
+  activeMemberCount: number;
+}
 
 export interface UsersResponse {
   success: boolean;
   message: string;
   data: {
-    users: any[];
+    users: UserListItem[];
     pagination: {
       totalItems: number;
       currentPage: number;
@@ -114,43 +41,45 @@ export interface UsersResponse {
   };
 }
 
-export interface ParentDetails {
-  name: string;
-  phone: string;
-  email: string;
-  isPrimary: boolean;
+export interface Guardian {
+  relation: 'father' | 'mother' | null;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
 }
 
-export interface TeamSummary {
+export interface AccountPlayer {
   _id: string;
   name: string;
-  code?: string | null;
-}
-
-/**
- * One player in full. The address and guardian details live on `account`
- * because they belong to the household, not to this child.
- */
-export interface PlayerProfile extends UserListItem {
-  /** Paid registrations in tournaments of any status. */
-  totalTournaments?: number;
-  updatedAt?: string;
-  masterFileChecked?: boolean;
-  /** Optional, admin-set. Returned by the API as null when never set. */
-  sigma?: string | null;
+  membershipId: string | null;
+  grade: string | null;
+  rating?: number;
+  ratingStatus: 'pending' | 'assigned' | 'unrated';
+  status: 'active' | 'inactive';
+  team: { _id: string; name: string } | null;
+  /** Null when no membership was ever bought. */
+  membership: { status: string; currentPeriodEnd?: string } | null;
 }
 
 export interface UserDetailsResponse {
   success: boolean;
   message: string;
   data: {
-    /** The player. */
-    player: PlayerProfile;
-    /** The parent account behind them. */
-    user: (User & { isEmailVerified?: boolean; updatedAt?: string }) | null;
-    /** Same object as `player`, under the key the panel already reads. */
-    playerProfile: PlayerProfile | null;
-    membership: { _id: string; status: string; currentPeriodEnd?: string } | null;
+    user: {
+      _id: string;
+      role: AccountRole;
+      coach: { clubName: string | null; safePlayAcceptedAt: string | null } | null;
+      name: string;
+      email: string;
+      isEmailVerified: boolean;
+      phone: string | null;
+      address: { city?: string | null; streetAddress?: string | null; zipCode?: number | null };
+      createdAt: string;
+    };
+    /** Null on a coach's account, which has no guardians. */
+    primaryParent: Guardian | null;
+    secondaryParent: Guardian | null;
+    players: AccountPlayer[];
   };
 }
 
@@ -159,13 +88,15 @@ export const userService = {
     page: number,
     limit: number,
     search: string = '',
-    emailVerified: EmailVerifiedFilter = 'all'
+    emailVerified: EmailVerifiedFilter = 'all',
+    role: AccountRoleFilter = 'all'
   ): Promise<UsersResponse> => {
     const response = await axiosInstance.get<UsersResponse>('/user', {
       params: {
         page,
         limit,
         search,
+        ...(role !== 'all' && { role }),
         // 'all' is the absence of a filter, so it is not sent.
         ...(emailVerified !== 'all' && {
           emailVerified: emailVerified === 'verified' ? 'true' : 'false',
@@ -179,38 +110,7 @@ export const userService = {
     return response.data;
   },
   exportUsers: async (): Promise<Blob> => {
-    const response = await axiosInstance.get(`/user/export`, {
-      responseType: 'blob'
-    });
-    return response.data;
-  },
-  /** The WinTD player list (Name, ID, Gr, Team, Local, Sigma) as a CSV. */
-  exportMasterPlayerFile: async (filters: MasterFileFilters = {}): Promise<Blob> => {
-    // Blank filters mean "no filter" and are left off the request.
-    const params = Object.fromEntries(
-      Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined)
-    );
-    const response = await axiosInstance.get(`/player/master-file/export`, {
-      params,
-      responseType: 'blob'
-    });
-    return response.data;
-  },
-  updateUser: async (id: string, data: any): Promise<any> => {
-    const response = await axiosInstance.put(`/user/${id}`, data);
-    return response.data;
-  },
-  /**
-   * Takes the ACCOUNT id, not the player id. A parent signs in once for all of
-   * their children, so there is no way to disable one player on their own —
-   * pass `account._id` from the row.
-   */
-  deactivateUser: async (accountId: string, reason?: string): Promise<any> => {
-    const response = await axiosInstance.patch(`/user/${accountId}/deactivate`, { reason });
-    return response.data;
-  },
-  activateUser: async (accountId: string): Promise<any> => {
-    const response = await axiosInstance.patch(`/user/${accountId}/activate`);
+    const response = await axiosInstance.get(`/user/export`, { responseType: 'blob' });
     return response.data;
   },
 };

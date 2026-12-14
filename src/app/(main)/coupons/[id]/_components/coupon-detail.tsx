@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { playerProfileHref } from '@/features/players/routes';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { ChevronLeft, Download, Edit, FileText, CircleDollarSign, Users, ArchiveRestore } from 'lucide-react';
@@ -447,7 +448,7 @@ export default function CouponDetail() {
                             <td className="px-4 py-2 font-semibold text-black">
                               {item.player ? (
                                 <Link
-                                  href={`/users/${item.player._id}`}
+                                  href={playerProfileHref(item.player._id)}
                                   className="underline-offset-2 hover:underline"
                                 >
                                   {item.player.name || 'N/A'}
