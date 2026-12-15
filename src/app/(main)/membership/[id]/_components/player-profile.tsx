@@ -624,6 +624,40 @@ export default function PlayerProfile() {
 
       </div>
 
+      <section className="mt-6 flex flex-col gap-4 rounded-[24px] border border-[#DADADA] bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="font-poppins font-medium text-[24px] leading-[32px] text-[#292D32] m-0">Name history</h2>
+          <p className="font-poppins text-[13px] text-[#8C8C8C] m-0">
+            Names are used to match ratings, so every change is recorded.
+          </p>
+        </div>
+        {profile?.nameHistory && profile.nameHistory.length > 0 ? (
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {profile.nameHistory.map((change) => (
+              <li key={change._id} className="rounded-[12px] border border-[#DADADA] px-5 py-3 font-poppins">
+                <span className="block text-[15px] text-[#181818] [overflow-wrap:anywhere]">
+                  <span className="text-[#636363] line-through">{change.previousName}</span>
+                  {'  →  '}
+                  <span className="font-semibold text-[#083F92]">{change.newName}</span>
+                </span>
+                <span className="mt-1 block text-[13px] text-[#636363]">
+                  Changed by {change.changedBy.name || 'unknown'} ({change.changedBy.role}) on{' '}
+                  {new Date(change.createdAt).toLocaleString('en-US', {
+                    month: 'short',
+                    day: '2-digit',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="m-0 font-poppins text-[13px] text-[#8C8C8C]">The name has not been changed.</p>
+        )}
+      </section>
+
       <EditPlayerDialog
         open={showEditDialog}
         onOpenChange={setShowEditDialog}

@@ -65,6 +65,16 @@ export interface PlayerProfile {
   team?: { _id: string; name: string; code?: string | null } | null;
   membership?: { _id: string; status: string; currentPeriodEnd?: string } | null;
   account?: PlayerAccount | null;
+  /** Every change to the name, newest first. */
+  nameHistory?: PlayerNameChange[];
+}
+
+export interface PlayerNameChange {
+  _id: string;
+  previousName: string;
+  newName: string;
+  changedBy: { userId: string; name: string | null; role: 'parent' | 'coach' | 'admin' };
+  createdAt: string;
 }
 
 export interface PlayerUpdate {

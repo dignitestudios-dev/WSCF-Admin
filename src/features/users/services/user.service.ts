@@ -15,6 +15,8 @@ export type AccountRoleFilter = 'all' | AccountRole;
 /** A row of GET /user. */
 export interface UserListItem {
   _id: string;
+  /** "inactive" is a suspended account. */
+  status: 'active' | 'inactive';
   role: AccountRole;
   clubName: string | null;
   name: string;
@@ -61,6 +63,14 @@ export interface AccountPlayer {
   membership: { status: string; currentPeriodEnd?: string } | null;
 }
 
+export interface AccountAuditEntry {
+  _id: string;
+  action: 'suspended' | 'reinstated';
+  reason: string;
+  adminName: string | null;
+  createdAt: string;
+}
+
 export interface UserDetailsResponse {
   success: boolean;
   message: string;
@@ -68,6 +78,8 @@ export interface UserDetailsResponse {
     user: {
       _id: string;
       role: AccountRole;
+      status: 'active' | 'inactive';
+      suspension: { reason: string | null; suspendedAt: string | null } | null;
       coach: { clubName: string | null; safePlayAcceptedAt: string | null } | null;
       name: string;
       email: string;
@@ -80,6 +92,7 @@ export interface UserDetailsResponse {
     primaryParent: Guardian | null;
     secondaryParent: Guardian | null;
     players: AccountPlayer[];
+    auditLog: AccountAuditEntry[];
   };
 }
 
@@ -107,6 +120,14 @@ export const userService = {
   },
   getUserDetails: async (id: string): Promise<UserDetailsResponse> => {
     const response = await axiosInstance.get<UserDetailsResponse>(`/user/${id}`);
+    return response.data;
+  },
+  suspendUser: async (id: string, reason: string) => {
+    const response = await axiosInstance.patch(`/user/${id}/suspend`, { reason });
+    return response.data;
+  },
+  reinstateUser: async (id: string, reason: string) => {
+    const response = await axiosInstance.patch(`/user/${id}/reinstate`, { reason });
     return response.data;
   },
   exportUsers: async (): Promise<Blob> => {

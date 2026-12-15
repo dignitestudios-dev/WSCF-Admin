@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { userService, type AccountRoleFilter, type EmailVerifiedFilter } from '../services/user.service';
 import { LIST_BATCH_SIZE, useInfiniteList } from '@/hooks/use-infinite-list';
 
@@ -12,6 +12,26 @@ export function useInfiniteUsers(
     queryKey: ['users', 'infinite', { search, emailVerified, role }],
     fetchPage: (page) => userService.getUsers(page, LIST_BATCH_SIZE, search, emailVerified, role),
   });
+}
+
+/** Suspends an account, or restores it. Both need a reason, which is logged. */
+export function useAccountAccess(id: string) {
+  const queryClient = useQueryClient();
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['user', id] });
+    queryClient.invalidateQueries({ queryKey: ['users'] });
+  };
+
+  const suspend = useMutation({
+    mutationFn: (reason: string) => userService.suspendUser(id, reason),
+    onSuccess: refresh,
+  });
+  const reinstate = useMutation({
+    mutationFn: (reason: string) => userService.reinstateUser(id, reason),
+    onSuccess: refresh,
+  });
+
+  return { suspend, reinstate };
 }
 
 export function useUserDetails(id: string) {

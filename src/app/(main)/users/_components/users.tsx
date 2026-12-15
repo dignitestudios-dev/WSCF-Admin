@@ -184,6 +184,7 @@ export default function Users() {
                               <Highlight text={user.name} query={search} />
                             </span>
                             {user.role === 'coach' && <CoachBadge />}
+                            {user.status === 'inactive' && <CoachBadge className="bg-[#CE2D32]/10 text-[#CE2D32]" label="Suspended" />}
                           </span>
                           {user.clubName && (
                             <span className="block truncate text-[11px] text-[#8C8C8C]">
