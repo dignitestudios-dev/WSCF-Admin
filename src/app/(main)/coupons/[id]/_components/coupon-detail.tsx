@@ -237,7 +237,7 @@ export default function CouponDetail() {
             {coupon && coupon.previousCodes.length > 0 ? (
               <p className="font-poppins text-[12px] text-[#8C8C8C]">
                 Replaced codes:{' '}
-                {coupon.previousCodes.map((previous, index) => (
+                {[...coupon.previousCodes].reverse().map((previous, index) => (
                   <span key={previous.code}>
                     {index > 0 ? ', ' : ''}
                     <span className="font-mono line-through">{previous.code}</span> (

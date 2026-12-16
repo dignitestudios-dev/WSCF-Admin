@@ -58,3 +58,10 @@ export const COUPON_STATUS = {
   issued: <StatusBadge tone="done">Issued</StatusBadge>,
   declined: <StatusBadge tone="refused">Declined</StatusBadge>,
 };
+
+/** Waiting again after a rejection. The timeline is newest first. */
+export function isResubmitted({ claimStatus, teamStatus, timeline }: TeamRequest) {
+  const waiting = claimStatus === 'pending' || (claimStatus === 'approved' && teamStatus === 'pending');
+  const last = timeline.find((entry) => entry.type !== 'submitted' && entry.type !== 'resubmitted');
+  return waiting && (last?.type === 'claim_rejected' || last?.type === 'team_rejected');
+}

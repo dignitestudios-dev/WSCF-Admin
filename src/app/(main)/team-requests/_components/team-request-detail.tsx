@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { userAccountHref } from '@/features/players/routes';
 import { useTeamDecision, useTeamRequest } from '@/features/team-requests/hooks/use-team-requests';
 import type { RequestStep, StepStatus, TeamRequest } from '@/features/team-requests/services/team-request.service';
-import { BackButton, Fields, formatDateTime, requestType, StatusBadge, teamName } from './shared';
+import { BackButton, Fields, isResubmitted, formatDateTime, requestType, StatusBadge, teamName } from './shared';
 
 const STEP_TONES = { pending: 'waiting', approved: 'done', rejected: 'refused' } as const;
 
@@ -106,19 +106,19 @@ export default function TeamRequestDetail() {
 function RequestDetails({ request }: { request: TeamRequest }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState('');
-  const [code, setCode] = useState('');
   const { mutate: decide, isPending } = useTeamDecision();
   const open = request.claimStatus !== 'rejected';
 
   const rejecting = pending?.decision === 'reject';
-  // A new team gets its code on approval; the admin may choose it.
-  const askCode = pending?.step === 'team' && !rejecting && pending.request.type === 'create';
-  const codeInvalid = askCode && code !== '' && !/^[A-Za-z0-9]{6}$/.test(code);
+  // Approving a team cannot be taken back here, so it says what will be created.
+  const approvingTeam = pending?.step === 'team' && !rejecting;
+  const newTeam = pending?.request.type === 'create';
+  // Sent before coaches chose a code: it has to go back to the coach for one.
+  const missingCode = approvingTeam && newTeam && !pending.request.details.code;
 
   const close = () => {
     setPending(null);
     setReason('');
-    setCode('');
   };
 
   const confirm = () => {
@@ -129,7 +129,6 @@ function RequestDetails({ request }: { request: TeamRequest }) {
         step: pending.step,
         decision: pending.decision,
         ...(rejecting ? { reason: reason.trim() } : {}),
-        ...(askCode && code ? { code } : {}),
       },
       { onSuccess: close },
     );
@@ -142,6 +141,7 @@ function RequestDetails({ request }: { request: TeamRequest }) {
       <div className="min-w-0">
         <h1 className="m-0 text-[30px] font-bold leading-[40px] text-[#083F92] [overflow-wrap:anywhere]">{teamName(request)}</h1>
         <p className="m-0 text-[13px] text-[#636363]">
+          {isResubmitted(request) && 'Resubmitted · '}
           {requestType(request)} · submitted {formatDateTime(request.createdAt)}
         </p>
       </div>
@@ -182,6 +182,7 @@ function RequestDetails({ request }: { request: TeamRequest }) {
                 request.details.name
               ),
             ],
+            ...(request.type === 'create' ? [['Team code', request.details.code] as [string, React.ReactNode]] : []),
             ['Sponsoring organization', request.details.sponsor],
             ['Meeting times', request.details.meetingTimes],
             ['Meeting address', request.details.meetingAddress],
@@ -190,18 +191,39 @@ function RequestDetails({ request }: { request: TeamRequest }) {
         />
       </section>
 
+      {request.claimStatus === 'pending' && (request.otherClaims?.length ?? 0) > 0 && (
+        <section className={card}>
+          <h2 className={heading}>Other claims on this team</h2>
+          <p className="m-0 text-[13px] text-[#636363]">
+            Compare them before deciding. Approving one claim rejects the others and emails those coaches.
+          </p>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {request.otherClaims?.map((claim) => (
+              <li key={claim._id}>
+                <Link href={`/team-requests/${claim._id}`} className="text-[14px] font-medium text-[#083F92] underline">
+                  {claim.coachName}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className={card}>
         <h2 className={heading}>Decision</h2>
         <div className="flex flex-col gap-3 md:flex-row">
+          {/* A new team has no claim to decide, only the team itself. */}
+          {request.type === 'claim' && (
+            <Step
+              number={1}
+              title="Coach's claim"
+              status={request.claimStatus}
+              actionable={open && request.claimStatus === 'pending'}
+              onDecide={(decision) => setPending({ request, step: 'claim', decision })}
+            />
+          )}
           <Step
-            number={1}
-            title="Coach's claim"
-            status={request.claimStatus}
-            actionable={open && request.claimStatus === 'pending'}
-            onDecide={(decision) => setPending({ request, step: 'claim', decision })}
-          />
-          <Step
-            number={2}
+            number={request.type === 'claim' ? 2 : 1}
             title="Team approval"
             status={request.teamStatus}
             actionable={request.claimStatus === 'approved' && request.teamStatus === 'pending'}
@@ -233,7 +255,11 @@ function RequestDetails({ request }: { request: TeamRequest }) {
         title={`${rejecting ? 'Reject' : 'Approve'} ${what}`}
         description={
           pending
-            ? `${rejecting ? 'Reject' : 'Approve'} the ${what} for ${teamName(pending.request)}? The coach will be emailed.`
+            ? `${rejecting ? 'Reject' : 'Approve'} the ${what} for ${teamName(pending.request)}? The coach will be emailed.${
+                !rejecting && pending.step === 'claim' && (pending.request.otherClaims?.length ?? 0) > 0
+                  ? ` The other ${(pending.request.otherClaims?.length ?? 0) === 1 ? 'claim' : `${(pending.request.otherClaims?.length ?? 0)} claims`} on this team will be rejected.`
+                  : ''
+              }`
             : ''
         }
         confirmText={rejecting ? 'Reject' : 'Approve'}
@@ -241,7 +267,7 @@ function RequestDetails({ request }: { request: TeamRequest }) {
         tone={rejecting ? 'danger' : 'primary'}
         icon={rejecting ? X : Check}
         isLoading={isPending}
-        confirmDisabled={(rejecting && reason.trim().length < 3) || codeInvalid}
+        confirmDisabled={(rejecting && reason.trim().length < 3) || missingCode}
         onConfirm={confirm}
       >
         {rejecting && (
@@ -256,16 +282,24 @@ function RequestDetails({ request }: { request: TeamRequest }) {
             />
           </div>
         )}
-        {askCode && (
-          <div className="mt-4 w-full text-left">
-            <label className="mb-1 block text-sm font-medium text-gray-700">Team code (optional)</label>
-            <input
-              className="w-full rounded-md border border-gray-300 p-3 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#083F92]"
-              placeholder="6 letters or digits, or leave empty to generate"
-              maxLength={6}
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
+        {approvingTeam && (
+          <div className="mt-4 w-full rounded-md border border-amber-300 bg-amber-50 p-3 text-left text-sm text-amber-900">
+            {missingCode ? (
+              <p className="m-0">This request has no team code. Reject it and ask the coach to add one.</p>
+            ) : (
+              <>
+                {newTeam && (
+                  <p className="m-0 mb-1">
+                    Team code: <span className="font-mono font-semibold tracking-wide">{pending.request.details.code}</span>
+                  </p>
+                )}
+                <p className="m-0">
+                  {newTeam
+                    ? 'Check the code, name and details first. The team is created with them and the coach can register players. If anything is wrong, reject it with the reason instead.'
+                    : 'Check the details first. The coach takes over this team and can register players. If anything is wrong, reject it with the reason instead.'}
+                </p>
+              </>
+            )}
           </div>
         )}
       </ConfirmDialog>

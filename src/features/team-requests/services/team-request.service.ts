@@ -13,11 +13,13 @@ export interface TeamRequest {
   notes: string | null;
   /** Players the coach chose at signup; they join when the team is approved. */
   pickedPlayers: string[];
-  details: { name: string | null; meetingTimes: string; meetingAddress: string; sponsor: string };
+  details: { name: string | null; code?: string | null; meetingTimes: string; meetingAddress: string; sponsor: string };
   team: { _id: string; label: string; code: string | null } | null;
   coach: { _id: string; name: string; email: string; phone: string | null; clubName: string | null } | null;
   timeline: { type: string; byName: string | null; byRole: 'coach' | 'admin'; reason: string | null; at: string }[];
   createdAt: string;
+  /** Other coaches waiting on the same team. */
+  otherClaims: { _id: string; coachName: string }[];
 }
 
 export interface TeamRequestsResponse {
@@ -32,7 +34,6 @@ export interface TeamDecision {
   step: RequestStep;
   decision: 'approve' | 'reject';
   reason?: string;
-  code?: string;
 }
 
 export const teamRequestService = {
