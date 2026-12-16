@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { revenueLock, revenueService } from '@/features/revenue/services/revenue.service';
+import { PasswordInput } from '@/components/ui/password-input';
 
 /**
  * Asks for the page password before showing anything. This screen is only the
@@ -66,8 +67,7 @@ export function RevenueGate({ children }: { children: ReactNode }) {
           <p className="m-0 text-[13px] text-[#636363]">Enter the password to see this page.</p>
         </div>
 
-        <input
-          type="password"
+        <PasswordInput
           aria-label="Revenue password"
           autoComplete="current-password"
           autoFocus

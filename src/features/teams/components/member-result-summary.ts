@@ -23,6 +23,9 @@ export function explainMemberResult(result: MemberResult): string | null {
       if (result.reason === 'not_in_team') {
         return `${name} is not on this team`;
       }
+      if (result.reason === 'on_another_team') {
+        return `${name} is on another team — remove them from it first`;
+      }
       return `${name} could not be added`;
     default:
       return null;
@@ -37,16 +40,4 @@ export function collectMemberProblems(results: MemberResult[] = []): string[] {
   return results
     .map(explainMemberResult)
     .filter((message): message is string => Boolean(message));
-}
-
-/** "Ryder Barker was moved from Knights" — worth saying, but not a problem. */
-export function collectMemberMoves(results: MemberResult[] = []): string[] {
-  return results
-    .filter((result) => result.status === 'switched')
-    .map(
-      (result) =>
-        `${result.name || 'A player'} was moved${
-          result.fromTeam?.name ? ` from ${result.fromTeam.name}` : ' from another team'
-        }`
-    );
 }

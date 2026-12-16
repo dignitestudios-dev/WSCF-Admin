@@ -46,7 +46,13 @@ export interface TeamsResponse {
 export interface TeamDetailsResponse {
   success: boolean;
   message: string;
-  data: { team: Team & { memberCount: number } };
+  data: {
+    team: Team & {
+      memberCount: number;
+      /** Chosen for the team, joining once their membership is active. */
+      waiting?: { _id: string; name: string; grade: string }[];
+    };
+  };
 }
 
 /**

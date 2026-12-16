@@ -84,7 +84,7 @@ export function AddMembersDialog({
               excludedIds={existingUserIds}
             />
             <p className="font-poppins text-[12px] text-[#8C8C8C]">
-              A player already on another team will be moved to this one.
+              A player already on another team must be removed from it first.
             </p>
           </div>
 

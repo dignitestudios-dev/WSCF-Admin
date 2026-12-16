@@ -176,6 +176,35 @@ export default function TeamDetail() {
           )}
         </div>
 
+        {team?.waiting?.length ? (
+          <div className="max-h-[180px] shrink-0 overflow-auto rounded-[24px] border border-[#DADADA] bg-white px-6 py-4 shadow-sm app-scroll">
+            <h2 className="m-0 font-poppins text-[14px] font-semibold text-[#181818]">
+              Waiting for membership ({team.waiting.length})
+            </h2>
+            <ul className="m-0 mt-2 flex list-none flex-wrap gap-2 p-0">
+              {team.waiting.map((player) => (
+                <li
+                  key={player._id}
+                  className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 font-poppins text-[13px] text-amber-900"
+                >
+                  <Link href={playerProfileHref(player._id)} className="font-semibold hover:underline">
+                    {player.name}
+                  </Link>
+                  <span>Grade {player.grade}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${player.name} from the team`}
+                    onClick={() => setPendingRemoval([player._id])}
+                    className="cursor-pointer font-semibold text-[#CE2D32]"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {/* Roster */}
         <div className="relative flex min-h-[360px] w-full flex-1 flex-col justify-between overflow-hidden rounded-[24px] border border-[#DADADA] bg-white shadow-sm">
           <div className="flex flex-col gap-4 border-b border-[#DADADA]/40 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">

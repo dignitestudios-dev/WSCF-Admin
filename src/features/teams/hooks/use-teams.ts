@@ -2,10 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
 import { MemberBatchResponse, teamService } from '../services/team.service';
 import { LIST_BATCH_SIZE, useInfiniteList } from '@/hooks/use-infinite-list';
-import {
-  collectMemberMoves,
-  collectMemberProblems,
-} from '../components/member-result-summary';
+import { collectMemberProblems } from '../components/member-result-summary';
 
 const teamKeys = {
   list: 'teams',
@@ -84,14 +81,10 @@ function useTeamMutation<TArgs, TResult>(
       const batch = result as MemberBatchResponse;
       const message = batch?.message;
       const problems = collectMemberProblems(batch?.data?.results);
-      const moves = collectMemberMoves(batch?.data?.results);
 
       if (message) {
         toast.success(message, {
-          description:
-            [...problems, ...moves].length > 0
-              ? [...problems, ...moves].join('\n')
-              : undefined,
+          description: problems.length > 0 ? problems.join('\n') : undefined,
           // Long enough to read a few lines of explanation.
           duration: problems.length > 0 ? 8000 : 4000,
         });

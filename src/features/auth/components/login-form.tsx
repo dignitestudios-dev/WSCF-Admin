@@ -1,18 +1,17 @@
 'use client';
 
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, LoginFormData } from '../schema/login.schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useLogin } from '../hooks/use-login';
 
 import Link from 'next/link';
+import { PasswordInput } from '@/components/ui/password-input';
 
 export function LoginForm() {
-  const [showPassword, setShowPassword] = useState(false);
   const { mutate: login, isPending, error: loginError } = useLogin();
   
   const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
@@ -73,28 +72,13 @@ export function LoginForm() {
               Password
             </label>
             <div className="relative w-full">
-              <div className="relative w-full h-[44px]">
-                <Input
-                  id="password"
-                  placeholder="••••••••"
-                  type={showPassword ? "text" : "password"}
-                  maxLength={50}
-                  className="w-full h-full bg-white border border-[#3D3775] rounded-[24px] px-[16px] font-normal text-[14px] text-[#181818] pr-[40px] placeholder:tracking-widest"
-                  {...register('password')}
-                />
-                {/* Eye icon / hide icon toggle */}
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-[16px] top-1/2 -translate-y-1/2 flex items-center cursor-pointer p-0 bg-transparent border-0 focus:outline-none focus:ring-0 text-[#130F26]/60 hover:text-[#130F26] transition-colors"
-                >
-                  {showPassword ? (
-                    <Eye className="h-5 w-5" />
-                  ) : (
-                    <EyeOff className="h-5 w-5" />
-                  )}
-                </button>
-              </div>
+              <PasswordInput
+                id="password"
+                placeholder="••••••••"
+                maxLength={50}
+                className="w-full h-[44px] bg-white border border-[#3D3775] rounded-[24px] px-[16px] font-normal text-[14px] text-[#181818] placeholder:tracking-widest"
+                {...register('password')}
+              />
               {errors.password && (
                 <p className="text-[0.8rem] font-medium text-destructive mt-1">
                   {errors.password.message}
