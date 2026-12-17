@@ -86,8 +86,9 @@ function RequestDetails({ request }: { request: CouponRequest }) {
       </div>
 
       <section className="flex flex-col gap-4 rounded-[24px] border border-[#DADADA] bg-white p-6 shadow-sm">
+        {/* Only what exists at this stage; no rows of dashes. */}
         <Fields
-          rows={[
+          rows={([
             [
               'Team',
               request.team && (
@@ -120,7 +121,7 @@ function RequestDetails({ request }: { request: CouponRequest }) {
               ),
             ],
             ['Organization on the code', request.coupon?.organizationName],
-          ]}
+          ] as [string, React.ReactNode][]).filter(([, value]) => value)}
         />
         {request.status === 'requested' && (
           <div className="flex gap-2">

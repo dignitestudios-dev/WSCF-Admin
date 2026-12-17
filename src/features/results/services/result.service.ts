@@ -192,6 +192,13 @@ export function pairFilesByDivision(
     .filter((pair) => pair.individual && pair.team);
 }
 
+export interface DivisionCounts {
+  divisionId: string;
+  playerCount: number;
+  withdrawnCount: number;
+  teamCount: number;
+}
+
 function buildFormData({
   individualFiles,
   teamFiles,
@@ -275,6 +282,24 @@ export interface PublishPayload {
 
 export const resultService = {
   /** Reads the files and reports what publishing would do. Writes nothing. */
+  /** How many players and teams each paired division's files hold. */
+  counts: async (
+    tournamentId: string,
+    pairs: ReturnType<typeof pairFilesByDivision>
+  ): Promise<DivisionCounts[]> => {
+    const form = new FormData();
+    form.append(
+      'divisions',
+      JSON.stringify(pairs.map((pair) => ({ divisionId: pair.divisionId })))
+    );
+    pairs.forEach((pair, index) => {
+      form.append(`individual-${index}`, pair.individual!.file);
+      form.append(`team-${index}`, pair.team!.file);
+    });
+    const response = await axiosInstance.post(`/result/${tournamentId}/counts`, form);
+    return response.data.data.divisions;
+  },
+
   preview: async (
     tournamentId: string,
     payload: PublishPayload

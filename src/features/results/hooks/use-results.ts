@@ -1,7 +1,7 @@
 import { invalidatePlayerQueries } from '@/features/players/hooks/use-players';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { resultService, type PublishPayload } from '../services/result.service';
+import { pairFilesByDivision, resultService, type PublishPayload } from '../services/result.service';
 
 /**
  * The published results, and their progress while they are still being built.
@@ -33,6 +33,26 @@ export function useSeasonParticipantCount(
     queryKey: ['results', tournamentId, 'season-count'],
     queryFn: () => resultService.getSeasonCount(tournamentId as string),
     enabled: Boolean(tournamentId) && enabled,
+  });
+}
+
+export function useDivisionCounts(
+  tournamentId: string,
+  pairs: ReturnType<typeof pairFilesByDivision>
+) {
+  return useQuery({
+    // The staged ids stand for the files: a swapped file gets a new one.
+    queryKey: [
+      'results',
+      tournamentId,
+      'counts',
+      pairs.map((pair) => [pair.divisionId, pair.individual?.id, pair.team?.id]),
+    ],
+    queryFn: () => resultService.counts(tournamentId, pairs),
+    enabled: pairs.length > 0,
+    placeholderData: (previous) => previous,
+    staleTime: Infinity,
+    retry: false,
   });
 }
 

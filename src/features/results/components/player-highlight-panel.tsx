@@ -150,6 +150,7 @@ export function PlayerHighlightPanel({
             <input
               autoFocus
               value={customLabel}
+              maxLength={30}
               disabled={disabled}
               placeholder="Type a reason"
               onChange={(event) => setCustomLabel(event.target.value)}
@@ -211,6 +212,7 @@ export function PlayerHighlightPanel({
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8C8C]" />
           <input
             value={query}
+            maxLength={60}
             disabled={disabled}
             placeholder={`Search ${players.length} players by name`}
             onChange={(event) => setQuery(event.target.value)}

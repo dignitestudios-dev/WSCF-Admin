@@ -45,6 +45,7 @@ export interface NotificationItem {
     | 'membership.renewed'
     | 'membership.expired'
     | 'membership.payment_failed'
+    | 'team.member_removed'
     | 'team.member_added'
     | 'result.uploaded'
     | 'custom';

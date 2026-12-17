@@ -32,6 +32,7 @@ import { ResultPreviewPanel } from '@/features/results/components/result-preview
 import { PlayerHighlightPanel } from '@/features/results/components/player-highlight-panel';
 import { AttachmentBox } from '@/features/results/components/attachment-box';
 import {
+  useDivisionCounts,
   usePreviewResults,
   usePublishResults,
   usePublishedResults,
@@ -46,6 +47,12 @@ import {
   type StagedFile,
   type TrophyCounts,
 } from '@/features/results/services/result.service';
+
+// Field limits; the API enforces the same ones.
+const MAX_TROPHIES = 999;
+const MAX_DIRECTOR = 60;
+const MAX_HOST = 100;
+const MAX_SEASON_DIGITS = 5;
 
 /**
  * A fingerprint of everything that shapes the results document: the files, the
@@ -119,8 +126,6 @@ export default function ResultUploaderDetail({
   const [teamFiles, setTeamFiles] = useState<StagedFile[]>([]);
   // Each division has its own number of individual and team trophies.
   const [trophies, setTrophies] = useState<Record<string, TrophyCounts>>({});
-  const trophiesFor = (divisionId: string): TrophyCounts =>
-    trophies[divisionId] ?? { individual: 3, team: 3 };
   const setTrophy = (
     divisionId: string,
     field: keyof TrophyCounts,
@@ -130,7 +135,7 @@ export default function ResultUploaderDetail({
       ...current,
       [divisionId]: {
         ...(current[divisionId] ?? { individual: 3, team: 3 }),
-        [field]: Math.max(0, Math.floor(value) || 0),
+        [field]: Math.min(MAX_TROPHIES, Math.max(0, Math.floor(value) || 0)),
       },
     }));
   const [preview, setPreview] = useState<ResultPreview | null>(null);
@@ -269,6 +274,32 @@ export default function ResultUploaderDetail({
     () => pairFilesByDivision(individualFiles, teamFiles),
     [individualFiles, teamFiles]
   );
+
+  const {
+    data: counts,
+    isFetching: isCounting,
+    error: countError,
+  } = useDivisionCounts(selectedId, pairs);
+
+  /** The most trophies a division can hand out, once its files have been read. */
+  const limitsFor = (divisionId: string) => {
+    const found = counts?.find((entry) => entry.divisionId === divisionId);
+    if (!found) return { individual: MAX_TROPHIES, team: MAX_TROPHIES, found };
+    return {
+      individual: found.playerCount - (excludeWithdrawn ? found.withdrawnCount : 0),
+      team: found.teamCount,
+      found,
+    };
+  };
+
+  const trophiesFor = (divisionId: string): TrophyCounts => {
+    const chosen = trophies[divisionId] ?? { individual: 3, team: 3 };
+    const limits = limitsFor(divisionId);
+    return {
+      individual: Math.min(chosen.individual, limits.individual),
+      team: Math.min(chosen.team, limits.team),
+    };
+  };
 
   /**
    * Adds the chosen files, refusing any that are already staged.
@@ -807,17 +838,28 @@ export default function ResultUploaderDetail({
                           <p className="font-poppins text-[11px] leading-4 text-[#636363]">
                             Set the number of trophies for each division. 3
                             individual trophies means the top 3 players of that
-                            division.
+                            division. A division cannot have more trophies than it
+                            has players or teams.
                           </p>
+                          {isCounting ? (
+                            <p role="status" className="flex items-center gap-1.5 font-poppins text-[11px] text-[#083F92]">
+                              <Loader2 className="h-3 w-3 animate-spin" /> Reading the files...
+                            </p>
+                          ) : countError ? (
+                            <p role="alert" className="font-poppins text-[11px] text-[#B42318]">
+                              {(countError as { response?: { data?: { message?: string } } }).response?.data?.message ??
+                                'Could not read the files to check the limits.'}
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="flex flex-col gap-2">
                           {pairs.map((pair) => {
-                            const counts = trophiesFor(pair.divisionId);
+                            const chosen = trophiesFor(pair.divisionId);
                             return (
                               <div
                                 key={pair.divisionId}
-                                className="flex flex-col gap-3 rounded-[12px] border border-[#DADADA] bg-white p-3 sm:flex-row sm:items-center sm:gap-6"
+                                className="flex flex-col gap-3 rounded-[12px] border border-[#DADADA] bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3"
                               >
                                 <span className="min-w-0 break-words font-poppins text-[13px] font-semibold text-[#083F92] sm:w-[200px] sm:shrink-0">
                                   {divisionLabels[pair.divisionId] || 'Division'}
@@ -836,8 +878,10 @@ export default function ResultUploaderDetail({
                                     <Input
                                       type="number"
                                       min={0}
-                                      disabled={isPublishing}
-                                      value={counts[field]}
+                                      max={limitsFor(pair.divisionId)[field]}
+                                      disabled={isPublishing || isCounting}
+                                      aria-label={`${label} trophies`}
+                                      value={chosen[field]}
                                       onChange={(event) =>
                                         setTrophy(
                                           pair.divisionId,
@@ -847,6 +891,11 @@ export default function ResultUploaderDetail({
                                       }
                                       className="h-10 w-[76px] rounded-full border-[#3D3775] px-3 font-poppins"
                                     />
+                                    {limitsFor(pair.divisionId).found ? (
+                                      <span className="whitespace-nowrap font-poppins text-[11px] text-[#636363]">
+                                        max {limitsFor(pair.divisionId)[field]}
+                                      </span>
+                                    ) : null}
                                   </div>
                                 ))}
                               </div>
@@ -910,6 +959,7 @@ export default function ResultUploaderDetail({
                         </Label>
                         <Input
                           value={director}
+                          maxLength={MAX_DIRECTOR}
                           disabled={isPublishing}
                           placeholder="Charles Windsor"
                           onChange={(event) => setDirector(event.target.value)}
@@ -926,6 +976,7 @@ export default function ResultUploaderDetail({
                         </Label>
                         <Input
                           value={host}
+                          maxLength={MAX_HOST}
                           disabled={isPublishing}
                           placeholder="Host school or organisation"
                           onChange={(event) => setHost(event.target.value)}
@@ -944,15 +995,14 @@ export default function ResultUploaderDetail({
                             : ' (to date)'}
                         </Label>
                         <Input
-                          type="number"
-                          min={0}
-                          step={1}
+                          inputMode="numeric"
+                          maxLength={MAX_SEASON_DIGITS}
                           value={seasonParticipantCount}
                           disabled={isPublishing}
                           placeholder="Loading..."
                           onChange={(event) => {
                             setSeasonCountEdited(true);
-                            setSeasonParticipantCount(event.target.value);
+                            setSeasonParticipantCount(event.target.value.replace(/\D/g, ''));
                           }}
                           className="h-11 rounded-full border-[#3D3775] px-4 font-poppins"
                         />
@@ -1008,7 +1058,7 @@ export default function ResultUploaderDetail({
 
                           <button
                             type="button"
-                            disabled={!canSubmit || isPreviewing || isPublishing}
+                            disabled={!canSubmit || isPreviewing || isPublishing || isCounting}
                             onClick={() => handlePreview()}
                             className="flex h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[100px] border border-[#083F92] bg-white px-5 font-poppins text-[14px] font-semibold text-[#083F92] transition-colors hover:bg-[#083F92]/5 disabled:cursor-not-allowed disabled:opacity-50"
                           >
@@ -1138,7 +1188,7 @@ export default function ResultUploaderDetail({
                         <button
                           type="button"
                           disabled={
-                            !canSubmit || !preview || isDraftStale || isPublishing
+                            !canSubmit || !preview || isDraftStale || isPublishing || isCounting
                           }
                           onClick={() => setIsConfirmOpen(true)}
                           className="flex h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[100px] bg-[#083F92] px-5 font-poppins text-[14px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"

@@ -23,8 +23,8 @@ export function AssignRecordDialog({
   record: MasterFileRecord;
   onClose: () => void;
 }) {
-  // Starts on the last name, so a player whose first name was mistyped still shows.
-  const [search, setSearch] = useState(record.lastName ?? '');
+  // The full name as on the record; the admin can shorten it if a part was mistyped.
+  const [search, setSearch] = useState(fullName(record));
   const [selected, setSelected] = useState<AssignablePlayer | null>(null);
   const debounced = useDebounce(search, 300);
   const { data: players, isLoading, isError } = useAssignablePlayers(debounced, true);
