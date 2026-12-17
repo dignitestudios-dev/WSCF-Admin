@@ -27,7 +27,7 @@ interface ParticipantTeamDialogProps {
 export function ParticipantTeamDialog({ open, onOpenChange, ...formProps }: ParticipantTeamDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[500px] rounded-[24px] p-5 sm:p-6 bg-white shadow-xl">
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[500px] rounded-[24px] p-5 sm:p-6 bg-white shadow-xl">
         {/* Mounted only while open, so it starts from the current team each time. */}
         {open && <ParticipantTeamForm onClose={() => onOpenChange(false)} {...formProps} />}
       </DialogContent>
@@ -118,7 +118,7 @@ function ParticipantTeamForm({
 
       <div className="mt-4 rounded-[12px] bg-[#F8F9FA] border border-[#E9ECEF] p-3 flex items-center justify-between gap-3">
         <span className="font-poppins text-[13px] text-[#636363] shrink-0">Current team</span>
-        <span className="font-poppins text-[14px] font-bold text-[#083F92] truncate" title={currentTeam?.name ?? undefined}>
+        <span className="font-poppins text-[14px] font-bold text-[#083F92] min-w-0 text-right [overflow-wrap:anywhere]">
           {currentTeam?.name || 'No team'}
         </span>
       </div>
