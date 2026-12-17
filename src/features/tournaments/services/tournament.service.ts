@@ -121,8 +121,9 @@ export const tournamentService = {
   },
 
   /** Every registered player as a printable check-in sheet (PDF). */
-  downloadChecklist: async (id: string): Promise<Blob> => {
+  downloadChecklist: async (id: string, divisionId?: string): Promise<Blob> => {
     const response = await axiosInstance.get(`/tournament/${id}/participants/checklist`, {
+      params: divisionId ? { divisionId } : undefined,
       responseType: 'blob'
     });
     return response.data;

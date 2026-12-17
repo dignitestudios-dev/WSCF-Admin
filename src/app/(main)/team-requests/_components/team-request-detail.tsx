@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountAccessButton } from '@/features/users/components/account-access-button';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -106,6 +107,9 @@ export default function TeamRequestDetail() {
 function RequestDetails({ request }: { request: TeamRequest }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState('');
+  // Starts as the code an older request carries, until the admin types one.
+  const [typedCode, setTypedCode] = useState<string | null>(null);
+  const code = typedCode ?? request.details.code ?? '';
   const { mutate: decide, isPending } = useTeamDecision();
   const open = request.claimStatus !== 'rejected';
 
@@ -113,12 +117,13 @@ function RequestDetails({ request }: { request: TeamRequest }) {
   // Approving a team cannot be taken back here, so it says what will be created.
   const approvingTeam = pending?.step === 'team' && !rejecting;
   const newTeam = pending?.request.type === 'create';
-  // Sent before coaches chose a code: it has to go back to the coach for one.
-  const missingCode = approvingTeam && newTeam && !pending.request.details.code;
+  const needsCode = approvingTeam && newTeam;
+  const badCode = needsCode && !/^[A-Za-z0-9]{6}$/.test(code);
 
   const close = () => {
     setPending(null);
     setReason('');
+    setTypedCode(null);
   };
 
   const confirm = () => {
@@ -129,6 +134,7 @@ function RequestDetails({ request }: { request: TeamRequest }) {
         step: pending.step,
         decision: pending.decision,
         ...(rejecting ? { reason: reason.trim() } : {}),
+        ...(needsCode ? { code } : {}),
       },
       { onSuccess: close },
     );
@@ -166,6 +172,13 @@ function RequestDetails({ request }: { request: TeamRequest }) {
             ["Coach's notes", request.notes],
           ]}
         />
+        {request.coach && (
+          <AccountAccessButton
+            userId={request.coach._id}
+            name={request.coach.name}
+            suspended={request.coach.status === 'inactive'}
+          />
+        )}
       </section>
 
       <section className={card}>
@@ -182,7 +195,7 @@ function RequestDetails({ request }: { request: TeamRequest }) {
                 request.details.name
               ),
             ],
-            ...(request.type === 'create' ? [['Team code', request.details.code] as [string, React.ReactNode]] : []),
+            ...(request.details.code ? [['Team code', request.details.code] as [string, React.ReactNode]] : []),
             ['Sponsoring organization', request.details.sponsor],
             ['Meeting times', request.details.meetingTimes],
             ['Meeting address', request.details.meetingAddress],
@@ -267,7 +280,7 @@ function RequestDetails({ request }: { request: TeamRequest }) {
         tone={rejecting ? 'danger' : 'primary'}
         icon={rejecting ? X : Check}
         isLoading={isPending}
-        confirmDisabled={(rejecting && reason.trim().length < 3) || missingCode}
+        confirmDisabled={(rejecting && reason.trim().length < 3) || badCode}
         onConfirm={confirm}
       >
         {rejecting && (
@@ -283,23 +296,32 @@ function RequestDetails({ request }: { request: TeamRequest }) {
           </div>
         )}
         {approvingTeam && (
-          <div className="mt-4 w-full rounded-md border border-amber-300 bg-amber-50 p-3 text-left text-sm text-amber-900">
-            {missingCode ? (
-              <p className="m-0">This request has no team code. Reject it and ask the coach to add one.</p>
-            ) : (
-              <>
-                {newTeam && (
-                  <p className="m-0 mb-1">
-                    Team code: <span className="font-mono font-semibold tracking-wide">{pending.request.details.code}</span>
-                  </p>
-                )}
-                <p className="m-0">
-                  {newTeam
-                    ? 'Check the code, name and details first. The team is created with them and the coach can register players. If anything is wrong, reject it with the reason instead.'
-                    : 'Check the details first. The coach takes over this team and can register players. If anything is wrong, reject it with the reason instead.'}
-                </p>
-              </>
+          <div className="mt-4 flex w-full flex-col gap-3 text-left">
+            <div className="rounded-md border border-[#083F92]/20 bg-[#083F92]/5 p-3">
+              <p className="m-0 text-xs text-[#636363]">Team name</p>
+              <p className="m-0 text-xl font-bold text-[#083F92] [overflow-wrap:anywhere]">{teamName(pending.request)}</p>
+            </div>
+            {needsCode && (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-gray-700">Team code *</span>
+                <input
+                  className="h-11 w-full rounded-md border border-gray-300 px-3 font-mono text-base tracking-wide focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#083F92]"
+                  maxLength={6}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="e.g. HAFAmi"
+                  value={code}
+                  onChange={(event) => setTypedCode(event.target.value.trim())}
+                />
+                <span className="mt-1 block text-xs text-[#636363]">Exactly 6 letters or digits, as WinTD shows it. Capital letters are kept.</span>
+              </label>
             )}
+            <p className="m-0 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              {newTeam
+                ? 'Check the name, code and details first. The team is created with them and the coach can register players. If anything is wrong, reject it with the reason instead.'
+                : 'Check the details first. The coach takes over this team and can register players. If anything is wrong, reject it with the reason instead.'}
+            </p>
           </div>
         )}
       </ConfirmDialog>

@@ -234,6 +234,20 @@ export default function CouponDetail() {
                 ) : null}
               </div>
             )}
+            {coupon?.teams?.length ? (
+              <p className="m-0 flex flex-wrap items-center gap-2 font-poppins text-[13px] text-[#636363]">
+                Only for players of:
+                {coupon.teams.map((team) => (
+                  <Link
+                    key={team._id}
+                    href={`/teams/${team._id}`}
+                    className="rounded-full bg-[#083F92]/10 px-3 py-0.5 font-medium text-[#083F92] [overflow-wrap:anywhere] hover:underline"
+                  >
+                    {team.label}
+                  </Link>
+                ))}
+              </p>
+            ) : null}
             {coupon && coupon.previousCodes.length > 0 ? (
               <p className="font-poppins text-[12px] text-[#8C8C8C]">
                 Replaced codes:{' '}

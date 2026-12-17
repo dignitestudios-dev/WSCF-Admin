@@ -132,7 +132,7 @@ function ParticipantDivisionForm({
                   ) : null}
                   {!division.eligible ? (
                     <span className="font-poppins text-[12px] font-medium text-[#B54708]">
-                      Player does not meet these rules
+                      Player no longer meets these rules
                     </span>
                   ) : null}
                 </span>
@@ -140,6 +140,11 @@ function ParticipantDivisionForm({
               </button>
             );
           })}
+          {divisions.every((division) => division._id === currentId) ? (
+            <p className="py-3 text-center font-poppins text-[13px] text-[#8C8C8C]">
+              This player is not eligible for any other division.
+            </p>
+          ) : null}
         </div>
       )}
 
@@ -161,9 +166,7 @@ function ParticipantDivisionForm({
           {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {isSaving
             ? 'Saving...'
-            : selectedDivision && !selectedDivision.eligible && !unchanged
-              ? 'Save Anyway'
-              : 'Save Division'}
+            : 'Save Division'}
         </button>
       </div>
     </>

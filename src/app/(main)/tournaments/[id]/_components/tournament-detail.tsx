@@ -145,14 +145,18 @@ export default function TournamentDetail() {
     })),
   ];
 
+  // The checklist follows the division tab being looked at.
+  const selectedTab = tournament?.divisions?.find((d: any) => d._id === divisionTab);
+  const checklistDivision: string = selectedTab ? getDivisionLabel(selectedTab) : '';
+
   const downloadChecklist = async () => {
     setIsDownloadingChecklist(true);
     try {
-      const blob = await tournamentService.downloadChecklist(id);
+      const blob = await tournamentService.downloadChecklist(id, divisionTab || undefined);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${tournamentTitle.replace(/[^a-zA-Z0-9]+/g, '-')}-Checklist.pdf`;
+      link.download = `${[tournamentTitle, checklistDivision, 'Checklist'].filter(Boolean).join(' ').replace(/[^a-zA-Z0-9]+/g, '-')}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -318,11 +322,15 @@ export default function TournamentDetail() {
               <button
                 type="button"
                 onClick={downloadChecklist}
-                disabled={totalItems === 0 || isDownloadingChecklist}
+                disabled={(divisionTab ? (divisionCounts[divisionTab] ?? 0) : totalItems) === 0 || isDownloadingChecklist}
                 className="inline-flex h-[40px] w-fit cursor-pointer items-center gap-2 rounded-full bg-[#083F92] px-5 font-poppins text-[13px] font-semibold text-white transition-colors hover:bg-[#062c68] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#083F92]/40 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Download aria-hidden="true" className="h-4 w-4" />
-                {isDownloadingChecklist ? 'Preparing...' : 'Download Checklist'}
+                {isDownloadingChecklist
+                  ? 'Preparing...'
+                  : checklistDivision
+                    ? `Download Checklist (${checklistDivision})`
+                    : 'Download Checklist'}
               </button>
             </div>
 

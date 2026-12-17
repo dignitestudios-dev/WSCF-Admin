@@ -45,6 +45,8 @@ export interface Coupon {
   /** Codes this organization used to have — revoked, never reusable. */
   previousCodes: { code: string; revokedAt: string }[];
   createdAt: string;
+  /** Teams this code was issued to. None means anyone can use it. */
+  teams?: { _id: string; label: string }[];
 
   /** Worked out by the API so every screen agrees on what these mean. */
   isExpired: boolean;

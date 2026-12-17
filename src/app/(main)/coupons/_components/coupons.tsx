@@ -229,6 +229,15 @@ export default function Coupons() {
                               query={debouncedSearchQuery}
                             />
                           </Link>
+                          {coupon.teams?.length ? (
+                            <span
+                              className="mt-0.5 block max-w-[320px] truncate text-[12px] font-normal text-[#636363]"
+                              title={coupon.teams.map((team) => team.label).join(', ')}
+                            >
+                              {coupon.teams.length === 1 ? 'Team' : `${coupon.teams.length} teams`}:{' '}
+                              {coupon.teams.map((team) => team.label).join(', ')}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="px-6 py-3 font-semibold">
                           {/* Monospaced so a code can be read back character by

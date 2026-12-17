@@ -10,7 +10,7 @@ export interface CouponRequest {
   decidedAt: string | null;
   createdAt: string;
   team: { _id: string; label: string; name: string | null } | null;
-  coach: { _id: string; name: string; email: string } | null;
+  coach: { _id: string; name: string; email: string; status?: 'active' | 'inactive' } | null;
   coupon: { _id: string; code: string; organizationName: string } | null;
 }
 
@@ -36,7 +36,7 @@ export const couponRequestService = {
   },
   assignable: async () => {
     const response = await axiosInstance.get<{
-      data: { coupons: { _id: string; code: string; organizationName: string }[] };
+      data: { coupons: { _id: string; code: string; organizationName: string; teamCount: number }[] };
     }>('/team-coupon/assignable');
     return response.data.data.coupons;
   },

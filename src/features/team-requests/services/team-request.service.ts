@@ -15,7 +15,7 @@ export interface TeamRequest {
   pickedPlayers: string[];
   details: { name: string | null; code?: string | null; meetingTimes: string; meetingAddress: string; sponsor: string };
   team: { _id: string; label: string; code: string | null } | null;
-  coach: { _id: string; name: string; email: string; phone: string | null; clubName: string | null } | null;
+  coach: { _id: string; name: string; email: string; phone: string | null; clubName: string | null; status?: 'active' | 'inactive' } | null;
   timeline: { type: string; byName: string | null; byRole: 'coach' | 'admin'; reason: string | null; at: string }[];
   createdAt: string;
   /** Other coaches waiting on the same team. */
@@ -34,6 +34,8 @@ export interface TeamDecision {
   step: RequestStep;
   decision: 'approve' | 'reject';
   reason?: string;
+  /** Given to a new team on approval. */
+  code?: string;
 }
 
 export const teamRequestService = {

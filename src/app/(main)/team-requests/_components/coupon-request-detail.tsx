@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountAccessButton } from '@/features/users/components/account-access-button';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -123,6 +124,13 @@ function RequestDetails({ request }: { request: CouponRequest }) {
             ['Organization on the code', request.coupon?.organizationName],
           ] as [string, React.ReactNode][]).filter(([, value]) => value)}
         />
+        {request.coach && (
+          <AccountAccessButton
+            userId={request.coach._id}
+            name={request.coach.name}
+            suspended={request.coach.status === 'inactive'}
+          />
+        )}
         {request.status === 'requested' && (
           <div className="flex gap-2">
             <button
@@ -169,7 +177,8 @@ function RequestDetails({ request }: { request: CouponRequest }) {
                   <option value="">Create a new code</option>
                   {coupons.map((coupon) => (
                     <option key={coupon._id} value={coupon._id}>
-                      {coupon.code} — {coupon.organizationName}
+                      {coupon.code} — {coupon.organizationName} (
+                      {coupon.teamCount === 0 ? 'open to everyone' : coupon.teamCount === 1 ? '1 team' : `${coupon.teamCount} teams`})
                     </option>
                   ))}
                 </select>
