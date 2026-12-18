@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SearchInput } from '@/components/ui/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebounce } from '@/hooks/use-debounce';
+import { accountWord } from '@/lib/account-word';
 import { useAssignablePlayers, useAssignRecord } from '@/features/ratings/hooks/use-ratings';
 import type { AssignablePlayer, MasterFileRecord } from '@/features/ratings/services/rating.service';
 
@@ -86,7 +87,7 @@ export function AssignRecordDialog({
                     </span>
                     <span className="block truncate text-[12px] text-[#8C8C8C]">
                       {currentRating(player)}
-                      {player.userId?.name ? ` · Parent: ${player.userId.name}` : ''}
+                      {player.userId?.name ? ` · ${accountWord(player.userId.role, true)}: ${player.userId.name}` : ''}
                     </span>
                   </span>
                   {active && <Check className="h-4 w-4 shrink-0 text-[#083F92]" aria-hidden="true" />}
@@ -102,7 +103,7 @@ export function AssignRecordDialog({
 
         <p className="min-h-[36px] text-[12px] leading-[18px] text-[#565656]">
           {selected
-            ? `${fullName(selected)} (${currentRating(selected)}) will be rated ${record.localRating}. The parent is emailed.${
+            ? `${fullName(selected)} (${currentRating(selected)}) will be rated ${record.localRating}. The ${accountWord(selected.userId?.role)} is emailed.${
                 selected.masterPlayerId ? ' The record they hold now becomes available.' : ''
               }`
             : 'Only players with a membership are listed.'}

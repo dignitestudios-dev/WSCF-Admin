@@ -18,6 +18,7 @@ export interface RatingRequestPlayer {
     _id: string;
     name: string;
     email: string;
+    role?: string;
     parents?: {
       father?: { name?: string; email?: string; phone?: string; isPrimary?: boolean };
       mother?: { name?: string; email?: string; phone?: string; isPrimary?: boolean };
@@ -59,6 +60,8 @@ export interface MasterFileRecord {
     membershipId?: string | null;
     rating: number;
     ratingStatus: 'pending' | 'assigned' | 'unrated';
+    /** "coach" when a coach manages this player. */
+    ownerRole?: string | null;
   } | null;
 }
 
@@ -81,7 +84,7 @@ export interface AssignablePlayer {
   ratingStatus: 'pending' | 'assigned' | 'unrated';
   /** The record they hold now, which assigning another one frees. */
   masterPlayerId?: string | null;
-  userId: { _id: string; name: string; email: string } | null;
+  userId: { _id: string; name: string; email: string; role?: string } | null;
 }
 
 interface Paginated<T> {

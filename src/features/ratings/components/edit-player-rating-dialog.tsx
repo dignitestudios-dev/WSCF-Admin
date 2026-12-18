@@ -171,7 +171,7 @@ export function EditPlayerRatingDialog({
         description={
           `Warning: Are you sure you want to change ${playerName}'s rating from ${
             currentRating > 0 ? currentRating : 'Unrated'
-          } to ${rating}? This will immediately affect their division eligibility in tournaments, and the parent will be notified via email and in-app alert.`
+          } to ${rating}? This will immediately affect their division eligibility in tournaments, and the player's parent or coach will be notified via email and in-app alert.`
         }
         confirmText="Yes, Update Rating"
         loadingText="Updating..."

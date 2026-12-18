@@ -30,6 +30,7 @@ import {
 import { usePendingRatingCount } from '@/features/ratings/hooks/use-ratings';
 import {
   usePendingCouponRequestCount,
+  usePendingPlayerTeamRequestCount,
   usePendingTeamRequestCount,
 } from '@/features/team-requests/hooks/use-pending-request-counts';
 
@@ -66,9 +67,10 @@ export function Sidebar({ onClose }: SidebarProps) {
   const { data: pendingRatings = 0 } = usePendingRatingCount();
   const { data: pendingTeams = 0 } = usePendingTeamRequestCount();
   const { data: pendingCoupons = 0 } = usePendingCouponRequestCount();
-  // Team and coupon requests share one page, so one number.
+  const { data: pendingPlayers = 0 } = usePendingPlayerTeamRequestCount();
+  // Team, player and coupon requests share one page, so one number.
   const badgeFor = (href: string) =>
-    href === '/rating-requests' ? pendingRatings : href === '/team-requests' ? pendingTeams + pendingCoupons : 0;
+    href === '/rating-requests' ? pendingRatings : href === '/team-requests' ? pendingTeams + pendingPlayers + pendingCoupons : 0;
 
   const { mutate: logout, isPending } = useLogout();
 

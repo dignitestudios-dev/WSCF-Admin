@@ -26,7 +26,8 @@ export function RequestsTable<T extends { _id: string }>({
 }: {
   columns: Column<T>[];
   rows: T[];
-  hrefOf: (row: T) => string;
+  /** Without it the rows are not clickable. */
+  hrefOf?: (row: T) => string;
   isLoading: boolean;
   isError: boolean;
   emptyIcon: LucideIcon;
@@ -68,10 +69,10 @@ export function RequestsTable<T extends { _id: string }>({
             {rows.map((row, index) => (
               <tr
                 key={row._id}
-                tabIndex={0}
-                onClick={() => router.push(hrefOf(row))}
-                onKeyDown={(event) => event.key === 'Enter' && router.push(hrefOf(row))}
-                className={`h-[50px] cursor-pointer border-b border-[#DADADA]/30 text-[13px] text-[#636363] transition-colors hover:bg-[#083F92]/15 ${
+                tabIndex={hrefOf ? 0 : undefined}
+                onClick={hrefOf ? () => router.push(hrefOf(row)) : undefined}
+                onKeyDown={hrefOf ? (event) => event.key === 'Enter' && router.push(hrefOf(row)) : undefined}
+                className={`h-[50px] ${hrefOf ? 'cursor-pointer' : ''} border-b border-[#DADADA]/30 text-[13px] text-[#636363] transition-colors ${hrefOf ? 'hover:bg-[#083F92]/15' : ''} ${
                   index % 2 !== 0 ? 'bg-[#083F92]/10' : 'bg-white'
                 }`}
               >

@@ -1,5 +1,6 @@
 'use client';
 
+import { accountWord } from '@/lib/account-word';
 import { useState } from 'react';
 import Link from 'next/link';
 import { playerProfileHref } from '@/features/players/routes';
@@ -34,7 +35,7 @@ function releaseMessage(record: MasterFileRecord) {
     return `The rating ${record.localRating} for ${fullName(record)} will be available again for new signups.`;
   }
   const current = player.ratingStatus === 'unrated' ? 'unrated' : `rated ${player.rating}`;
-  return `${fullName(player)} is currently ${current} and will become Unrated (0). The rating ${record.localRating} will be available again for new signups. The parent is not emailed.`;
+  return `${fullName(player)} is currently ${current} and will become Unrated (0). The rating ${record.localRating} will be available again for new signups. The ${accountWord(player.ownerRole)} is not emailed.`;
 }
 
 export default function OldRatingFile() {

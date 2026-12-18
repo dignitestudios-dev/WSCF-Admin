@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { couponRequestService } from '../services/coupon-request.service';
+import { playerTeamRequestService } from '../services/player-team-request.service';
 import { teamRequestService } from '../services/team-request.service';
 
 // The keys sit under the same prefixes as the lists, so every decision that
@@ -11,6 +12,16 @@ export function usePendingTeamRequestCount() {
   return useQuery({
     queryKey: ['team-requests', 'pending-count'],
     queryFn: () => teamRequestService.list('pending', 1, 1),
+    select: (response) => response?.data?.pagination?.totalItems ?? 0,
+    ...POLL,
+  });
+}
+
+/** Parents' requests for a child to join a team. */
+export function usePendingPlayerTeamRequestCount() {
+  return useQuery({
+    queryKey: ['team-requests', 'player-pending-count'],
+    queryFn: () => playerTeamRequestService.list('pending', 1, 1),
     select: (response) => response?.data?.pagination?.totalItems ?? 0,
     ...POLL,
   });

@@ -123,7 +123,7 @@ export default function RatingRequests() {
                   <th className="px-6 py-3 font-semibold w-[130px]">Member ID</th>
                   <th className="px-6 py-3 font-semibold w-auto">Player</th>
                   <th className="px-6 py-3 font-semibold w-[90px]">Grade</th>
-                  <th className="px-6 py-3 font-semibold w-auto">Parent</th>
+                  <th className="px-6 py-3 font-semibold w-auto">Parent / Coach</th>
                   <th className="px-6 py-3 font-semibold w-[130px]">Waiting</th>
                   <th className="px-6 py-3 font-semibold text-right w-[190px]">
                     Action

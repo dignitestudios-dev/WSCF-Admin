@@ -43,7 +43,7 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 const COLUMNS: Column<RevenuePayment>[] = [
   { header: 'Date', cell: (p) => dateFormat.format(new Date(p.date)) },
   {
-    header: 'Player / Parent',
+    header: 'Player / Parent or Coach',
     cell: (p) => (
       <>
         <div className="font-semibold">{p.player || '—'}</div>

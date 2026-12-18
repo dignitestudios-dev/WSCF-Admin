@@ -37,7 +37,7 @@ const TABS = [
   { value: 'expired', label: 'Expired' },
 ] as const;
 
-const COLUMNS = ['Member ID', 'Player', 'Grade', 'Team', 'Rating', 'Parent', 'Purchase Date', 'Status', 'Payment'];
+const COLUMNS = ['Member ID', 'Player', 'Grade', 'Team', 'Rating', 'Parent / Coach', 'Purchase Date', 'Status', 'Payment'];
 
 const ratingLabel = (member: MembershipUser) =>
   member.ratingStatus === 'unrated' ? 'Unrated' : member.ratingStatus === 'pending' ? 'Pending' : member.rating;
@@ -149,7 +149,7 @@ export default function Membership() {
               <SearchInput 
                 value={searchQuery} 
                 onChangeValue={setSearchQuery} 
-                placeholder="Search by player, member ID or parent"
+                placeholder="Search by player, member ID or parent / coach"
               />
             </div>
           </div>

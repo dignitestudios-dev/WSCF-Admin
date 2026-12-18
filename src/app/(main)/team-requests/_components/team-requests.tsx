@@ -6,13 +6,17 @@ import type { TeamRequestFilter } from '@/features/team-requests/services/team-r
 import { useListParams } from '@/hooks/use-list-params';
 import {
   usePendingCouponRequestCount,
+  usePendingPlayerTeamRequestCount,
   usePendingTeamRequestCount,
 } from '@/features/team-requests/hooks/use-pending-request-counts';
 import CouponRequests from './coupon-requests';
+import PlayerRequests from './player-requests';
+import type { PlayerTeamRequestStatus } from '@/features/team-requests/services/player-team-request.service';
 import TeamApprovals from './team-approvals';
 
 const SECTIONS = [
   { value: 'teams', label: 'Teams' },
+  { value: 'players', label: 'Players' },
   { value: 'coupons', label: 'Coupon codes' },
 ] as const;
 
@@ -24,7 +28,8 @@ export default function TeamRequests() {
   const setStatus = (value: string) => setFilter('status', value);
   const { data: pendingTeams = 0 } = usePendingTeamRequestCount();
   const { data: pendingCoupons = 0 } = usePendingCouponRequestCount();
-  const waiting = { teams: pendingTeams, coupons: pendingCoupons };
+  const { data: pendingPlayers = 0 } = usePendingPlayerTeamRequestCount();
+  const waiting = { teams: pendingTeams, players: pendingPlayers, coupons: pendingCoupons };
 
   return (
     <PageTransition>
@@ -53,7 +58,9 @@ export default function TeamRequests() {
           ))}
         </div>
 
-        {section === 'coupons' ? (
+        {section === 'players' ? (
+          <PlayerRequests status={(status || 'pending') as PlayerTeamRequestStatus} onStatusChange={setStatus} />
+        ) : section === 'coupons' ? (
           <CouponRequests status={(status || 'requested') as CouponRequestStatus} onStatusChange={setStatus} />
         ) : (
           <TeamApprovals status={(status || 'pending') as TeamRequestFilter} onStatusChange={setStatus} />

@@ -428,7 +428,7 @@ export default function CouponDetail() {
                         <th className="px-4 py-2">Player</th>
                         <th className="w-[110px] px-4 py-2">Member ID</th>
                         <th className="w-[70px] px-4 py-2">Grade</th>
-                        <th className="px-4 py-2">Parent</th>
+                        <th className="px-4 py-2">Parent / Coach</th>
                         <th className="w-[120px] px-4 py-2">Registered</th>
                         <th className="w-[90px] px-4 py-2">Amount</th>
                         <th className="w-[150px] px-4 py-2">Billing</th>
