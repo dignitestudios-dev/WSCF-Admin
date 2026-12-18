@@ -111,8 +111,14 @@ export function useUpdateTeam() {
 }
 
 export function useDeleteTeam() {
+  const queryClient = useQueryClient();
   return useTeamMutation(
-    (teamId: string) => teamService.deleteTeam(teamId),
+    async (teamId: string) => {
+      const response = await teamService.deleteTeam(teamId);
+      // Requests waiting on this team are closed with it.
+      queryClient.invalidateQueries({ queryKey: ['team-requests'] });
+      return response;
+    },
     'Could not delete the team'
   );
 }

@@ -4,6 +4,10 @@ import { PageTransition } from '@/components/animations/page-transition';
 import type { CouponRequestStatus } from '@/features/team-requests/services/coupon-request.service';
 import type { TeamRequestFilter } from '@/features/team-requests/services/team-request.service';
 import { useListParams } from '@/hooks/use-list-params';
+import {
+  usePendingCouponRequestCount,
+  usePendingTeamRequestCount,
+} from '@/features/team-requests/hooks/use-pending-request-counts';
 import CouponRequests from './coupon-requests';
 import TeamApprovals from './team-approvals';
 
@@ -18,6 +22,9 @@ export default function TeamRequests() {
   const section = getFilter('section');
   const status = getFilter('status');
   const setStatus = (value: string) => setFilter('status', value);
+  const { data: pendingTeams = 0 } = usePendingTeamRequestCount();
+  const { data: pendingCoupons = 0 } = usePendingCouponRequestCount();
+  const waiting = { teams: pendingTeams, coupons: pendingCoupons };
 
   return (
     <PageTransition>
@@ -37,6 +44,11 @@ export default function TeamRequests() {
               }`}
             >
               {item.label}
+              {waiting[item.value] > 0 && (
+                <span className="ml-2 inline-block min-w-[20px] rounded-full bg-[#083F92] px-1.5 text-center text-[12px] font-semibold text-white">
+                  {waiting[item.value]}
+                </span>
+              )}
             </button>
           ))}
         </div>

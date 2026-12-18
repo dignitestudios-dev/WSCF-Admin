@@ -28,6 +28,10 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { usePendingRatingCount } from '@/features/ratings/hooks/use-ratings';
+import {
+  usePendingCouponRequestCount,
+  usePendingTeamRequestCount,
+} from '@/features/team-requests/hooks/use-pending-request-counts';
 
 interface SidebarProps {
   onClose?: () => void;
@@ -60,6 +64,11 @@ export function Sidebar({ onClose }: SidebarProps) {
   ];
 
   const { data: pendingRatings = 0 } = usePendingRatingCount();
+  const { data: pendingTeams = 0 } = usePendingTeamRequestCount();
+  const { data: pendingCoupons = 0 } = usePendingCouponRequestCount();
+  // Team and coupon requests share one page, so one number.
+  const badgeFor = (href: string) =>
+    href === '/rating-requests' ? pendingRatings : href === '/team-requests' ? pendingTeams + pendingCoupons : 0;
 
   const { mutate: logout, isPending } = useLogout();
 
@@ -125,9 +134,9 @@ export function Sidebar({ onClose }: SidebarProps) {
                     {item.name}
                   </span>
                   {/* How many families are waiting on someone here. */}
-                  {item.href === '/rating-requests' && pendingRatings > 0 && (
+                  {badgeFor(item.href) > 0 && (
                     <span className="ml-auto min-w-[22px] rounded-full bg-white px-[7px] py-[1px] text-center font-poppins text-[12px] font-semibold text-[#083F92]">
-                      {pendingRatings}
+                      {badgeFor(item.href)}
                     </span>
                   )}
                 </Link>
