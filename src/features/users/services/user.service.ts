@@ -80,7 +80,11 @@ export interface UserDetailsResponse {
       role: AccountRole;
       status: 'active' | 'inactive';
       suspension: { reason: string | null; suspendedAt: string | null } | null;
-      coach: { clubName: string | null; safePlayAcceptedAt: string | null } | null;
+      coach: {
+        clubName: string | null;
+        safePlayAcceptedAt: string | null;
+        parentReleaseAcceptedAt: string | null;
+      } | null;
       name: string;
       email: string;
       isEmailVerified: boolean;

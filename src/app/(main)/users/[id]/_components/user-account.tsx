@@ -197,6 +197,7 @@ export default function UserAccount() {
                     ? [
                         ['Club / Team', data.user.coach.clubName],
                         ['Safe Play Accepted', formatDate(data.user.coach.safePlayAcceptedAt ?? undefined)],
+                        ['Parent Release on File', formatDate(data.user.coach.parentReleaseAcceptedAt ?? undefined)],
                       ]
                     : []),
                   ['Joined', formatDate(data.user.createdAt)],
