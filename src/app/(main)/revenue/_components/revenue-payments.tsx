@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Download } from 'lucide-react';
+import { DeletedBadge } from '@/components/ui/deleted-badge';
 import { SearchInput } from '@/components/ui/search-input';
 import { Pagination } from '@/components/ui/pagination';
 import { toast } from '@/lib/toast';
@@ -49,6 +50,7 @@ const COLUMNS: Column<RevenuePayment>[] = [
         <div className="font-semibold">{p.player || '—'}</div>
         <div className="text-[12px] text-[#636363]">
           {[p.parent, p.parentEmail].filter(Boolean).join(' · ')}
+          {p.parentDeletedAt && <DeletedBadge className="ml-1.5" at={p.parentDeletedAt} accountId={p.parentId} />}
         </div>
       </>
     ),

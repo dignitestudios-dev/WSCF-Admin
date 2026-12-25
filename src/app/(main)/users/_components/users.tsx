@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FileSpreadsheet, UserRound } from 'lucide-react';
+import { FileSpreadsheet, Trash2, UserRound } from 'lucide-react';
 import { PageTransition } from '@/components/animations/page-transition';
 import { CoachBadge } from '@/components/ui/coach-badge';
 import { CountBadge } from '@/components/ui/count-badge';
@@ -17,6 +17,7 @@ import { useRowLink } from '@/hooks/use-row-link';
 import { userAccountHref } from '@/features/players/routes';
 import { useInfiniteUsers } from '@/features/users/hooks/use-users';
 import { userService, type AccountRoleFilter, type EmailVerifiedFilter } from '@/features/users/services/user.service';
+import { DeleteAccountDialog } from '@/features/users/components/delete-account-dialog';
 import { toast } from '@/lib/toast';
 
 const TABS = [
@@ -42,6 +43,7 @@ export default function Users() {
   const { searchInput, setSearchInput, search, getFilter, setFilter } = useListParams();
   const [isExporting, setIsExporting] = useState(false);
   const rowLink = useRowLink();
+  const [toDelete, setToDelete] = useState<{ _id: string; name: string } | null>(null);
 
   const raw = getFilter('emailVerified');
   const emailVerified: EmailVerifiedFilter = raw === 'verified' || raw === 'unverified' ? raw : 'all';
@@ -218,12 +220,23 @@ export default function Users() {
                         </td>
                         <td className="px-6 py-3 font-semibold whitespace-nowrap">{formatDate(user.createdAt)}</td>
                         <td className="px-6 py-3 text-right">
-                          <Link
-                            href={userAccountHref(user._id)}
-                            className="font-semibold tracking-[-0.02em] whitespace-nowrap underline transition-opacity hover:opacity-80"
-                          >
-                            View Details
-                          </Link>
+                          <span className="flex items-center justify-end gap-4">
+                            <Link
+                              href={userAccountHref(user._id)}
+                              className="font-semibold tracking-[-0.02em] whitespace-nowrap underline transition-opacity hover:opacity-80"
+                            >
+                              View Details
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setToDelete({ _id: user._id, name: user.name })}
+                              aria-label={`Delete ${user.name}`}
+                              title="Delete account"
+                              className="cursor-pointer text-[#CE2D32] transition-opacity hover:opacity-70"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </span>
                         </td>
                       </tr>
                     );
@@ -253,6 +266,8 @@ export default function Users() {
           </div>
         </div>
       </div>
+
+      <DeleteAccountDialog account={toDelete} onClose={() => setToDelete(null)} />
     </PageTransition>
   );
 }

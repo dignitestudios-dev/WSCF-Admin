@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { ChevronLeft, Download, Edit, FileText, CircleDollarSign, Users, ArchiveRestore } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
+import { DeletedBadge } from '@/components/ui/deleted-badge';
 import { PageTransition } from '@/components/animations/page-transition';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -480,6 +481,9 @@ export default function CouponDetail() {
                                 <span className="font-semibold text-black">
                                   {item.parent?.name || '—'}
                                 </span>
+                                {item.parent?.deletedAt && (
+                                  <DeletedBadge className="w-fit" at={item.parent.deletedAt} accountId={item.parent._id} />
+                                )}
                                 <span className="text-[11px]">{item.parent?.email || ''}</span>
                               </div>
                             </td>

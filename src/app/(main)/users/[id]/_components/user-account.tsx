@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Ban, ChevronLeft, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { Ban, ChevronLeft, RotateCcw, ShieldCheck, Trash2, UserRound, UsersRound } from 'lucide-react';
 import { PageTransition } from '@/components/animations/page-transition';
 import { CoachBadge } from '@/components/ui/coach-badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -13,8 +13,9 @@ import { EmailVerifiedBadge } from '@/components/ui/email-verified-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { playerProfileHref } from '@/features/players/routes';
-import { useAccountAccess, useUserDetails } from '@/features/users/hooks/use-users';
-import type { AccountPlayer, Guardian } from '@/features/users/services/user.service';
+import { DeleteAccountDialog } from '@/features/users/components/delete-account-dialog';
+import { useAccountAccess, useRestoreAccount, useUserDetails } from '@/features/users/hooks/use-users';
+import type { AccountAuditEntry, AccountPlayer, Guardian } from '@/features/users/services/user.service';
 
 const formatDate = (value?: string) =>
   value
@@ -24,6 +25,14 @@ const formatDate = (value?: string) =>
 const MEMBERSHIP_STYLES: Record<string, string> = {
   active: 'bg-emerald-50 text-emerald-700',
   expired: 'bg-[#CE2D32]/10 text-[#CE2D32]',
+};
+
+const AUDIT: Record<AccountAuditEntry['action'], { label: string; tone: string }> = {
+  suspended: { label: 'Suspended', tone: 'bg-[#CE2D32]/10 text-[#CE2D32]' },
+  reinstated: { label: 'Access restored', tone: 'bg-emerald-50 text-emerald-700' },
+  deleted: { label: 'Deleted', tone: 'bg-[#CE2D32]/10 text-[#CE2D32]' },
+  restored: { label: 'Restored from Trash', tone: 'bg-emerald-50 text-emerald-700' },
+  purged: { label: 'Removed from Trash', tone: 'bg-[#F4F4F4] text-[#565656]' },
 };
 
 function Detail({ label, value, copy }: { label: string; value: string | null; copy?: string }) {
@@ -66,16 +75,15 @@ function ParentCard({ title, parent }: { title: string; parent: Guardian | null 
   );
 }
 
-function PlayerRow({ player }: { player: AccountPlayer }) {
+const PLAYER_ROW = 'flex flex-col gap-3 rounded-[12px] border border-[#083F92]/20 px-5 py-4 md:flex-row md:items-center md:justify-between';
+
+/** A deleted account's players have no profile page, so their rows do not link. */
+function PlayerRow({ player, readOnly }: { player: AccountPlayer; readOnly: boolean }) {
   const membership = player.membership?.status;
   const rating = player.ratingStatus === 'unrated' ? 'Unrated' : player.ratingStatus === 'pending' ? 'Pending' : player.rating;
 
-  return (
-    <li>
-      <Link
-        href={playerProfileHref(player._id)}
-        className="flex flex-col gap-3 rounded-[12px] border border-[#083F92]/20 px-5 py-4 transition-colors hover:bg-[#083F92]/5 md:flex-row md:items-center md:justify-between"
-      >
+  const body = (
+    <>
         <span className="min-w-0">
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-[16px] font-semibold text-[#083F92] [overflow-wrap:anywhere]">{player.name}</span>
@@ -106,7 +114,18 @@ function PlayerRow({ player }: { player: AccountPlayer }) {
             {membership ? `${membership} membership` : 'No membership'}
           </span>
         </span>
-      </Link>
+    </>
+  );
+
+  return (
+    <li>
+      {readOnly ? (
+        <div className={PLAYER_ROW}>{body}</div>
+      ) : (
+        <Link href={playerProfileHref(player._id)} className={`${PLAYER_ROW} transition-colors hover:bg-[#083F92]/5`}>
+          {body}
+        </Link>
+      )}
     </li>
   );
 }
@@ -118,6 +137,21 @@ export default function UserAccount() {
   const { suspend, reinstate } = useAccountAccess(id);
   const [accessDialogOpen, setAccessDialogOpen] = useState(false);
   const [accessReason, setAccessReason] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const restore = useRestoreAccount();
+  const deletion = data?.user.deletion ?? null;
+
+  const submitRestore = () => {
+    restore.mutate(id, {
+      onSuccess: () => toast.success('Account restored'),
+      onError: (error) => {
+        const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+        toast.error(message ?? 'Could not restore this account');
+      },
+      onSettled: () => setRestoreOpen(false),
+    });
+  };
 
   const isSuspended = data?.user.status === 'inactive';
   const isChangingAccess = suspend.isPending || reinstate.isPending;
@@ -179,14 +213,25 @@ export default function UserAccount() {
                   <EmailVerifiedBadge verified={data.user.isEmailVerified} />
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setAccessDialogOpen(true)}
-                className="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#083F92] shadow-sm transition-opacity hover:opacity-90"
-              >
-                {isSuspended ? <ShieldCheck className="h-4 w-4" /> : <Ban className="h-4 w-4 text-[#CE2D32]" />}
-                {isSuspended ? 'Restore access' : 'Suspend account'}
-              </button>
+              {!deletion && (
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAccessDialogOpen(true)}
+                    className="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#083F92] shadow-sm transition-opacity hover:opacity-90"
+                  >
+                    {isSuspended ? <ShieldCheck className="h-4 w-4" /> : <Ban className="h-4 w-4 text-[#CE2D32]" />}
+                    {isSuspended ? 'Restore access' : 'Suspend account'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteOpen(true)}
+                    className="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#CE2D32] shadow-sm transition-opacity hover:opacity-90"
+                  >
+                    <Trash2 className="h-4 w-4" /> Delete account
+                  </button>
+                </div>
+              )}
               <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3 select-text">
                 {[
                   ['Phone', data.user.phone],
@@ -210,7 +255,29 @@ export default function UserAccount() {
               </dl>
             </header>
 
-            {isSuspended && (
+            {deletion && (
+              <div className="flex flex-col gap-3 rounded-[24px] border border-[#CE2D32]/30 bg-[#CE2D32]/5 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="m-0 text-[15px] font-semibold text-[#CE2D32]">
+                    This account was deleted{deletion.deletedAt && ` on ${formatDate(deletion.deletedAt)}`}
+                  </p>
+                  <p className="m-0 mt-1 text-[14px] text-[#181818]">
+                    Deleted by {deletion.deletedByName || 'unknown'}. It is kept for history and cannot be edited.
+                  </p>
+                </div>
+                {deletion.canRestore && (
+                  <button
+                    type="button"
+                    onClick={() => setRestoreOpen(true)}
+                    className="flex w-fit shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#083F92] px-5 py-2.5 text-[14px] font-semibold text-white hover:opacity-90"
+                  >
+                    <RotateCcw className="h-4 w-4" /> Restore
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isSuspended && !deletion && (
               <div className="rounded-[24px] border border-[#CE2D32]/30 bg-[#CE2D32]/5 px-6 py-4">
                 <p className="m-0 text-[15px] font-semibold text-[#CE2D32]">This account is suspended</p>
                 <p className="m-0 mt-1 text-[14px] text-[#181818] [overflow-wrap:anywhere]">
@@ -232,7 +299,7 @@ export default function UserAccount() {
               {data.players.length > 0 ? (
                 <ul className="m-0 flex list-none flex-col gap-3 p-0">
                   {data.players.map((player) => (
-                    <PlayerRow key={player._id} player={player} />
+                    <PlayerRow key={player._id} player={player} readOnly={Boolean(deletion)} />
                   ))}
                 </ul>
               ) : (
@@ -246,23 +313,21 @@ export default function UserAccount() {
                   {data.auditLog.map((entry) => (
                     <li key={entry._id} className="rounded-[12px] border border-[#DADADA] px-5 py-3">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full px-3 py-0.5 text-[12px] font-semibold ${
-                            entry.action === 'suspended' ? 'bg-[#CE2D32]/10 text-[#CE2D32]' : 'bg-emerald-50 text-emerald-700'
-                          }`}
-                        >
-                          {entry.action === 'suspended' ? 'Suspended' : 'Access restored'}
+                        <span className={`rounded-full px-3 py-0.5 text-[12px] font-semibold ${AUDIT[entry.action].tone}`}>
+                          {AUDIT[entry.action].label}
                         </span>
                         <span className="text-[13px] text-[#636363]">
-                          {formatDate(entry.createdAt)} by {entry.adminName || 'an admin'}
+                          {formatDate(entry.createdAt)} by {entry.adminName || (entry.action === 'deleted' ? 'the owner' : 'the system')}
                         </span>
                       </span>
-                      <span className="mt-1 block text-[14px] text-[#181818] [overflow-wrap:anywhere]">{entry.reason}</span>
+                      {entry.reason && (
+                        <span className="mt-1 block text-[14px] text-[#181818] [overflow-wrap:anywhere]">{entry.reason}</span>
+                      )}
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="m-0 text-[13px] text-[#8C8C8C]">This account has never been suspended.</p>
+                <p className="m-0 text-[13px] text-[#8C8C8C]">Nothing has been recorded for this account.</p>
               )}
             </section>
           </>
@@ -302,6 +367,24 @@ export default function UserAccount() {
           />
         </div>
       </ConfirmDialog>
+
+      <DeleteAccountDialog
+        account={deleteOpen && data ? { _id: id, name: data.user.name } : null}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => router.push('/users')}
+      />
+      <ConfirmDialog
+        open={restoreOpen}
+        onOpenChange={setRestoreOpen}
+        title="Restore account"
+        description={`${data?.user.name ?? 'This account'} and its players will be back, and ${data?.user.email ?? 'the email'} can sign in again.`}
+        confirmText="Restore"
+        loadingText="Restoring..."
+        tone="primary"
+        icon={RotateCcw}
+        isLoading={restore.isPending}
+        onConfirm={submitRestore}
+      />
     </PageTransition>
   );
 }

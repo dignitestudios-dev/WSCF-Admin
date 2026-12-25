@@ -72,7 +72,7 @@ export interface CouponRegistration {
     membershipId?: string;
     grade?: string;
   } | null;
-  parent: { name?: string; email?: string } | null;
+  parent: { _id?: string; name?: string; email?: string; deletedAt?: string | null } | null;
 }
 
 /** One tournament's registrations, the way an invoice lists them. */

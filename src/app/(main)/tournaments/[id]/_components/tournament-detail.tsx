@@ -25,7 +25,8 @@ import {
   Download
 } from 'lucide-react';
 import Link from 'next/link';
-import { playerProfileHref } from '@/features/players/routes';
+import { playerProfileHref, userAccountHref } from '@/features/players/routes';
+import { DeletedBadge } from '@/components/ui/deleted-badge';
 import { PageTransition } from '@/components/animations/page-transition';
 import { InfiniteScrollFooter } from '@/components/ui/infinite-scroll-footer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -409,7 +410,10 @@ export default function TournamentDetail() {
                               }`}
                           >
                             <td className="px-6 py-3 font-semibold">{player.playerProfile?.membershipId || 'N/A'}</td>
-                            <td className="px-6 py-3 font-semibold text-black max-w-[150px] truncate" title={player.user?.name}>{player.user?.name || 'N/A'}</td>
+                            <td className="px-6 py-3 font-semibold text-black max-w-[150px] truncate" title={player.user?.name}>
+                              <span className="block truncate">{player.user?.name || 'N/A'}</span>
+                              {player.accountDeleted && <DeletedBadge accountId={player.accountId} />}
+                            </td>
                             <td className="px-6 py-3 font-semibold text-black">{player.playerProfile?.grade || 'N/A'}</td>
                             <td className="px-6 py-3 font-semibold text-[#083F92] max-w-[190px]">
                               <div className="flex items-center gap-2">
@@ -467,7 +471,15 @@ export default function TournamentDetail() {
                               )}
                             </td>
                             <td className="px-6 py-3 text-right">
-                              {userId ? (
+                              {/* A deleted account's player has no profile page. */}
+                              {player.accountDeleted && player.accountId ? (
+                                <Link
+                                  href={userAccountHref(player.accountId)}
+                                  className="font-semibold underline text-black hover:opacity-80 transition-opacity tracking-[-0.02em]"
+                                >
+                                  View Account
+                                </Link>
+                              ) : userId ? (
                                 <Link
                                   href={playerProfileHref(userId)}
                                   className="font-semibold underline text-black hover:opacity-80 transition-opacity tracking-[-0.02em]"

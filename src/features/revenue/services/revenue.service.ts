@@ -48,6 +48,9 @@ export interface RevenuePayment {
   player: string;
   parent: string;
   parentEmail: string;
+  parentId: string | null;
+  /** Set when the account that paid has since been deleted. */
+  parentDeletedAt: string | null;
   tournament: string;
   organization: string;
   couponCode: string;

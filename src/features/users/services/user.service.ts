@@ -65,8 +65,9 @@ export interface AccountPlayer {
 
 export interface AccountAuditEntry {
   _id: string;
-  action: 'suspended' | 'reinstated';
-  reason: string;
+  action: 'suspended' | 'reinstated' | 'deleted' | 'restored' | 'purged';
+  /** Optional for everything but a suspension. */
+  reason: string | null;
   adminName: string | null;
   createdAt: string;
 }
@@ -87,6 +88,8 @@ export interface UserDetailsResponse {
       } | null;
       name: string;
       email: string;
+      /** Set when the account was deleted; the page is then read only. */
+      deletion: { deletedAt: string | null; deletedByName: string | null; canRestore: boolean } | null;
       isEmailVerified: boolean;
       phone: string | null;
       address: { city?: string | null; streetAddress?: string | null; zipCode?: number | null };
@@ -100,7 +103,59 @@ export interface UserDetailsResponse {
   };
 }
 
+/** A deleted account that can still be restored. */
+export interface TrashedAccount {
+  _id: string;
+  role: AccountRole;
+  name: string;
+  email: string;
+  deletedAt: string;
+  deletedByName: string | null;
+  restorableUntil: string;
+}
+
+export interface AccountActivityEntry {
+  _id: string;
+  userId: string;
+  action: 'deleted' | 'restored' | 'purged';
+  reason: string | null;
+  adminName: string | null;
+  createdAt: string;
+  name: string;
+  email: string | null;
+  role: AccountRole | null;
+}
+
+export interface DeletionWarnings {
+  players: number;
+  activeMemberships: number;
+  upcomingEntries: number;
+}
+
 export const userService = {
+  deleteUser: async (id: string, reason: string) => {
+    const response = await axiosInstance.delete(`/user/${id}`, { data: reason ? { reason } : {} });
+    return response.data;
+  },
+  getDeletionWarnings: async (id: string): Promise<DeletionWarnings> => {
+    const response = await axiosInstance.get(`/user/${id}/deletion-warnings`);
+    return response.data.data;
+  },
+  getTrash: async (): Promise<{ accounts: TrashedAccount[]; restoreDays: number }> => {
+    const response = await axiosInstance.get('/user/trash');
+    return response.data.data;
+  },
+  restoreUser: async (id: string) => {
+    const response = await axiosInstance.post(`/user/${id}/restore`);
+    return response.data;
+  },
+  getActivity: async (
+    page: number,
+    limit: number
+  ): Promise<{ data: { entries: AccountActivityEntry[]; pagination: UsersResponse['data']['pagination'] } }> => {
+    const response = await axiosInstance.get('/user/activity-log', { params: { page, limit } });
+    return response.data;
+  },
   getUsers: async (
     page: number,
     limit: number,
