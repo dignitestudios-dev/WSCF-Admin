@@ -16,8 +16,7 @@ import {
   X,
   TicketPercent, Star,
   History,
-  ClipboardList,
-  Trash2
+  ClipboardList
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -58,7 +57,6 @@ export function Sidebar({ onClose }: SidebarProps) {
     { name: 'Members', href: '/membership', icon: CreditCard },
     { name: 'Coupons & Organizations', href: '/coupons', icon: TicketPercent },
     { name: 'Result Uploader', href: '/result-uploader', icon: Upload },
-    { name: 'Trash', href: '/trash', icon: Trash2 },
   ];
 
   const generalNav = [

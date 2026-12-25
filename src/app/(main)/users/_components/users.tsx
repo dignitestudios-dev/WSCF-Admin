@@ -98,6 +98,17 @@ export default function Users() {
             </div>
           </div>
 
+          <div className="flex w-full shrink-0 items-center gap-3 sm:w-auto">
+          <Link
+            href="/trash"
+            aria-label="Trash"
+            title="Deleted accounts"
+            className="flex h-[56px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[100px] bg-[#083F92]/10 px-5 font-poppins text-[14px] font-medium text-[#000000] shadow-sm transition-colors hover:bg-[#083F92]/15"
+          >
+            <Trash2 className="h-5 w-5 text-[#083F92]" />
+            Trash
+          </Link>
+
           <button
             type="button"
             onClick={handleExport}
@@ -111,6 +122,7 @@ export default function Users() {
               {isExporting ? 'Exporting...' : 'Export As CSV'}
             </span>
           </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-3">

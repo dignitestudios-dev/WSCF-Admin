@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { History, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronLeft, History, RotateCcw, Trash2 } from 'lucide-react';
 import { PageTransition } from '@/components/animations/page-transition';
 import { CoachBadge } from '@/components/ui/coach-badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -209,6 +209,11 @@ export default function Trash() {
   return (
     <PageTransition>
       <div data-fit-screen className="flex h-full w-full flex-col gap-3 font-sans">
+        <Link href="/users" className="flex w-fit items-center gap-2 font-poppins text-[#083F92] transition-opacity hover:opacity-80">
+          <ChevronLeft className="h-5 w-5 stroke-[3]" />
+          <span className="text-[16px] font-medium">Back to Users</span>
+        </Link>
+
         <div className="flex items-center gap-3">
           <h1 className="m-0 font-poppins text-[28px] font-bold leading-[36px] text-[#083F92] sm:text-[30px] sm:leading-[40px]">Trash</h1>
           <CountBadge count={data?.accounts.length} label="account" isLoading={isLoading} />
